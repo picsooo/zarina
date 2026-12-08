@@ -1,0 +1,4 @@
+boutique/zm-api/config.php
+boutique/zm-api/data/*.sqlite*
+boutique/zm-api/data/.ht.*
+boutique/uploads/20*/

@@ -1,0 +1,13 @@
+Options -Indexes
+# Aucun script ne s'exécute dans le dossier des envois
+<FilesMatch "\.(php|phtml|php\d|phar|pl|py|cgi|sh|html?|js|svg)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>

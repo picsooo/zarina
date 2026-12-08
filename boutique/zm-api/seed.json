@@ -1,0 +1,706 @@
+{
+ "default_stock": 3,
+ "cats": [
+  {
+   "id": "ensembles",
+   "name": "Ensembles"
+  },
+  {
+   "id": "vestes",
+   "name": "Vestes & manteaux"
+  },
+  {
+   "id": "robes",
+   "name": "Robes"
+  },
+  {
+   "id": "hauts",
+   "name": "Hauts & pantalons"
+  }
+ ],
+ "products": [
+  {
+   "id": "manteau-brode",
+   "cat": "vestes",
+   "name": "Manteau long brodé",
+   "descr": "Manteau long beige à broderies, coupe droite et élégante.",
+   "price": 14990,
+   "video": "assets/v/manteau-brode.mp4",
+   "badge": "Nouveauté",
+   "gt": 1,
+   "colors": [
+    {
+     "name": "Beige",
+     "hex": "#d9c6a8",
+     "imgs": [
+      "assets/v/manteau-brode.jpg"
+     ],
+     "sizes": [
+      38,
+      42,
+      44,
+      46
+     ]
+    }
+   ]
+  },
+  {
+   "id": "veste-fourrure",
+   "cat": "vestes",
+   "name": "Veste fausse fourrure",
+   "descr": "Veste courte en fausse fourrure, empiècements et boutons pression.",
+   "price": 14990,
+   "video": "assets/v/veste-fourrure.mp4",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Marron",
+     "hex": "#5a3a2a",
+     "imgs": [
+      "assets/v/veste-fourrure.jpg"
+     ],
+     "sizes": [
+      40,
+      42,
+      44
+     ]
+    },
+    {
+     "name": "Noir",
+     "hex": "#1d1714",
+     "imgs": [
+      "assets/v/veste-fourrure.jpg"
+     ],
+     "sizes": [
+      38,
+      40
+     ]
+    }
+   ]
+  },
+  {
+   "id": "robe-blazer",
+   "cat": "robes",
+   "name": "Robe blazer rouge",
+   "descr": "Robe tailleur croisée, ceinture dorée. Une pièce forte.",
+   "price": 14990,
+   "video": "assets/v/robe-blazer.mp4",
+   "badge": "Coup de cœur",
+   "gt": 1,
+   "colors": [
+    {
+     "name": "Rouge",
+     "hex": "#b3262b",
+     "imgs": [
+      "assets/v/robe-blazer.jpg"
+     ],
+     "sizes": [
+      42,
+      46
+     ]
+    }
+   ]
+  },
+  {
+   "id": "veste-jupe",
+   "cat": "ensembles",
+   "name": "Veste boutonnée & jupe plissée",
+   "descr": "Veste cintrée à boutons dorés et longue jupe plissée assortie.",
+   "price": 13990,
+   "video": "assets/v/veste-jupe.mp4",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Marron",
+     "hex": "#5a3a2a",
+     "imgs": [
+      "assets/v/veste-jupe.jpg"
+     ],
+     "sizes": [
+      38
+     ]
+    },
+    {
+     "name": "Noir",
+     "hex": "#1d1714",
+     "imgs": [
+      "assets/v/veste-jupe.jpg"
+     ],
+     "sizes": [
+      38,
+      40,
+      42,
+      44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "surchemise",
+   "cat": "ensembles",
+   "name": "Ensemble surchemise & pantalon",
+   "descr": "Surchemise à poches et pantalon droit, un look net et confortable.",
+   "price": 13990,
+   "video": "assets/v/surchemise.mp4",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Beige",
+     "hex": "#d9c6a8",
+     "imgs": [
+      "assets/v/surchemise.jpg"
+     ],
+     "sizes": [
+      38,
+      40
+     ]
+    },
+    {
+     "name": "Marron",
+     "hex": "#5a3a2a",
+     "imgs": [
+      "assets/v/surchemise.jpg"
+     ],
+     "sizes": [
+      38
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chemise-rouge",
+   "cat": "hauts",
+   "name": "Chemise voile rouge",
+   "descr": "Chemise en voile à manches cape, à porter avec le pantalon blanc large.",
+   "price": 14990,
+   "video": "assets/v/chemise-rouge.mp4",
+   "badge": "",
+   "gt": 1,
+   "colors": [
+    {
+     "name": "Rouge",
+     "hex": "#b3262b",
+     "imgs": [
+      "assets/v/chemise-rouge.jpg"
+     ],
+     "sizes": [
+      38,
+      40,
+      44,
+      46
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pantalon-blanc",
+   "cat": "hauts",
+   "name": "Pantalon blanc large",
+   "descr": "Pantalon large et fluide, du 36 au 50.",
+   "price": 5990,
+   "video": "assets/v/chemise-rouge.mp4",
+   "badge": "",
+   "gt": 1,
+   "colors": [
+    {
+     "name": "Blanc",
+     "hex": "#f4f1ea",
+     "imgs": [
+      "assets/v/chemise-rouge.jpg"
+     ],
+     "sizes": [
+      36,
+      38,
+      40,
+      42,
+      44,
+      46,
+      48,
+      50
+     ]
+    }
+   ]
+  },
+  {
+   "id": "veste-grise",
+   "cat": "vestes",
+   "name": "Veste imprimée grise",
+   "descr": "Veste structurée à motif ton sur ton.",
+   "price": 14990,
+   "video": "assets/v/veste-grise.mp4",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Gris",
+     "hex": "#8a8a8a",
+     "imgs": [
+      "assets/v/veste-grise.jpg"
+     ],
+     "sizes": [
+      40,
+      44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pantalon-gris",
+   "cat": "hauts",
+   "name": "Pantalon gris",
+   "descr": "Pantalon droit gris, assorti à la veste imprimée.",
+   "price": 6990,
+   "video": "assets/v/veste-grise.mp4",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Gris",
+     "hex": "#8a8a8a",
+     "imgs": [
+      "assets/v/veste-grise.jpg"
+     ],
+     "sizes": [
+      40,
+      42
+     ]
+    }
+   ]
+  },
+  {
+   "id": "papillon",
+   "cat": "ensembles",
+   "name": "Tailleur imprimé papillon",
+   "descr": "Veste ceinturée et pantalon fluide à imprimé papillon. Trois coloris.",
+   "price": 14990,
+   "video": "",
+   "badge": "3 coloris",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Vert",
+     "hex": "#2f7a5e",
+     "imgs": [
+      "assets/c/papillon-vert.jpg",
+      "assets/c/papillon-rack.jpg"
+     ],
+     "sizes": [
+      42,
+      44
+     ]
+    },
+    {
+     "name": "Beige",
+     "hex": "#d9c6a8",
+     "imgs": [
+      "assets/c/papillon-beige.jpg"
+     ],
+     "sizes": [
+      38,
+      42,
+      44
+     ]
+    },
+    {
+     "name": "Blanc",
+     "hex": "#f4f1ea",
+     "imgs": [
+      "assets/c/papillon-blanc.jpg",
+      "assets/c/papillon-blanc-2.jpg"
+     ],
+     "sizes": [
+      40,
+      42,
+      44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tunique-bleu-nuit",
+   "cat": "ensembles",
+   "name": "Ensemble tunique asymétrique",
+   "descr": "Tunique fluide asymétrique ornée d'une broche, pantalon droit assorti.",
+   "price": 16990,
+   "video": "",
+   "badge": "",
+   "gt": 1,
+   "colors": [
+    {
+     "name": "Bleu nuit",
+     "hex": "#1f2a4a",
+     "imgs": [
+      "assets/c/tunique-bleu-nuit.jpg"
+     ],
+     "sizes": [
+      48
+     ]
+    }
+   ]
+  },
+  {
+   "id": "robe-volants",
+   "cat": "robes",
+   "name": "Robe perlée à volants",
+   "descr": "Robe ajustée brodée de perles, bas à double volant plissé.",
+   "price": 16800,
+   "video": "",
+   "badge": "",
+   "gt": 1,
+   "colors": [
+    {
+     "name": "Vert",
+     "hex": "#2f7a5e",
+     "imgs": [
+      "assets/c/robe-volants-vert.jpg"
+     ],
+     "sizes": [
+      46,
+      48
+     ]
+    },
+    {
+     "name": "Mauve",
+     "hex": "#b08cc0",
+     "imgs": [
+      "assets/c/robe-volants-mauve.jpg"
+     ],
+     "sizes": [
+      44,
+      46,
+      48
+     ]
+    }
+   ]
+  },
+  {
+   "id": "robe-lilas",
+   "cat": "robes",
+   "name": "Robe lilas épaule volantée",
+   "descr": "Robe droite lilas, volant sculpté sur l'épaule.",
+   "price": 16800,
+   "video": "",
+   "badge": "",
+   "gt": 1,
+   "colors": [
+    {
+     "name": "Mauve",
+     "hex": "#b08cc0",
+     "imgs": [
+      "assets/c/robe-lilas.jpg"
+     ],
+     "sizes": [
+      42,
+      44,
+      46,
+      48
+     ]
+    }
+   ]
+  },
+  {
+   "id": "robe-cape",
+   "cat": "robes",
+   "name": "Robe à cape en voile",
+   "descr": "Robe fourreau et cape en voile, pour les cérémonies.",
+   "price": 0,
+   "video": "",
+   "badge": "",
+   "gt": 1,
+   "colors": [
+    {
+     "name": "Bleu marine",
+     "hex": "#23306b",
+     "imgs": [
+      "assets/c/robe-cape-marine.jpg"
+     ],
+     "sizes": [
+      44,
+      46
+     ]
+    },
+    {
+     "name": "Turquoise",
+     "hex": "#45c3c9",
+     "imgs": [
+      "assets/c/robe-cape-turquoise.jpg"
+     ],
+     "sizes": [
+      "Unique"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "robe-v",
+   "cat": "robes",
+   "name": "Robe drapée col V",
+   "descr": "Robe fourreau drapée, col V croisé.",
+   "price": 0,
+   "video": "",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Bleu vert",
+     "hex": "#3fb3b5",
+     "imgs": [
+      "assets/c/robe-v-bleuvert.jpg"
+     ],
+     "sizes": [
+      40,
+      42
+     ]
+    },
+    {
+     "name": "Bleu roi",
+     "hex": "#2747b8",
+     "imgs": [
+      "assets/c/robe-v-bleu.jpg"
+     ],
+     "sizes": [
+      "Unique"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "manteau-leopard",
+   "cat": "vestes",
+   "name": "Manteau léopard",
+   "descr": "Manteau croisé à imprimé léopard, col tailleur.",
+   "price": 14990,
+   "video": "",
+   "badge": "Tendance",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Léopard",
+     "hex": "#b88a53",
+     "imgs": [
+      "assets/c/manteau-leopard.jpg"
+     ],
+     "sizes": [
+      40,
+      44
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ensemble-kaki",
+   "cat": "ensembles",
+   "name": "Ensemble imprimé kaki",
+   "descr": "Tunique longue et pantalon à imprimé floral kaki.",
+   "price": 15990,
+   "video": "",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Kaki",
+     "hex": "#6b6a3c",
+     "imgs": [
+      "assets/c/ensemble-kaki.jpg"
+     ],
+     "sizes": [
+      "S",
+      "M"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gilet-bleu",
+   "cat": "ensembles",
+   "name": "Ensemble gilet & pantalon",
+   "descr": "Gilet long sans manches et pantalon assorti, idéal pour les femmes voilées.",
+   "price": 12900,
+   "video": "assets/v/gilet-bleu.mp4",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Bleu nuit",
+     "hex": "#1f2a4a",
+     "imgs": [
+      "assets/v/gilet-bleu.jpg"
+     ],
+     "sizes": [
+      38
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gilet-gris",
+   "cat": "ensembles",
+   "name": "Gilet & pantalon anthracite",
+   "descr": "Gilet boutonné et pantalon droit, coupe ajustée.",
+   "price": 0,
+   "video": "assets/v/gilet-gris.mp4",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Anthracite",
+     "hex": "#3a3a3c",
+     "imgs": [
+      "assets/v/gilet-gris.jpg"
+     ],
+     "sizes": [
+      "Unique"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "top-cape",
+   "cat": "hauts",
+   "name": "Top cape chocolat",
+   "descr": "Top en voile à cape, dos ouvert.",
+   "price": 7990,
+   "video": "",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Chocolat",
+     "hex": "#4a2a20",
+     "imgs": [
+      "assets/c/top-cape-3.jpg",
+      "assets/c/top-cape-1.jpg",
+      "assets/c/top-cape-2.jpg"
+     ],
+     "sizes": [
+      38
+     ]
+    }
+   ]
+  },
+  {
+   "id": "robe-maille",
+   "cat": "robes",
+   "name": "Robe courte en maille",
+   "descr": "Petite robe en maille douce, manches courtes. Taille standard.",
+   "price": 7900,
+   "video": "",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Gris",
+     "hex": "#8a8a8a",
+     "imgs": [
+      "assets/c/maille-gris.jpg"
+     ],
+     "sizes": [
+      "Standard"
+     ]
+    },
+    {
+     "name": "Beige",
+     "hex": "#d9c6a8",
+     "imgs": [
+      "assets/c/maille-beige.jpg"
+     ],
+     "sizes": [
+      "Standard"
+     ]
+    },
+    {
+     "name": "Bordeaux",
+     "hex": "#6d1f2a",
+     "imgs": [
+      "assets/c/maille-bordeaux.jpg"
+     ],
+     "sizes": [
+      "Standard"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pantalons",
+   "cat": "hauts",
+   "name": "Pantalon droit",
+   "descr": "Pantalon droit à taille élastique. Indiquez votre taille dans la note de commande.",
+   "price": 6990,
+   "video": "",
+   "badge": "",
+   "gt": 0,
+   "colors": [
+    {
+     "name": "Noir",
+     "hex": "#1d1714",
+     "imgs": [
+      "assets/c/pantalon-noir-1.jpg",
+      "assets/c/pantalon-noir-2.jpg",
+      "assets/c/pantalon-noir-3.jpg",
+      "assets/c/pantalon-noir-4.jpg"
+     ],
+     "sizes": [
+      "À préciser"
+     ]
+    },
+    {
+     "name": "Jean",
+     "hex": "#3e5878",
+     "imgs": [
+      "assets/c/pantalon-jean-1.jpg",
+      "assets/c/pantalon-jean-2.jpg"
+     ],
+     "sizes": [
+      "À préciser"
+     ]
+    }
+   ]
+  }
+ ],
+ "settings": {
+  "shop_name": "Zarina Mode",
+  "tel": "0661 24 98 48",
+  "whatsapp": "213660390521",
+  "email": "",
+  "notify_email": "",
+  "address": "Dely Brahim, Alger — à côté de la Fédération",
+  "instagram": "https://www.instagram.com/zarina.mode/",
+  "facebook": "https://www.facebook.com/profile.php?id=61568429459191",
+  "tiktok": "",
+  "maps": "https://maps.app.goo.gl/YstdGZLjVqmF3cd4A",
+  "pay_methods": [
+   "cod"
+  ],
+  "bm_info": "",
+  "shop_pickup": true,
+  "free_ship_from": 0,
+  "low_stock": 1,
+  "maquette": false,
+  "order_prefix": "ZM",
+  "confirm_msg": "Merci ! Votre commande est bien reçue. Nous vous appelons pour la confirmer.",
+  "pixels": {
+   "meta_id": "",
+   "meta_token": "",
+   "meta_test": "",
+   "tiktok_id": "",
+   "tiktok_token": "",
+   "ga4_id": "",
+   "purchase_on": "order"
+  },
+  "carrier": {
+   "provider": "none",
+   "ecotrack_host": "",
+   "id": "",
+   "token": "",
+   "key": "",
+   "from_wilaya": 16,
+   "sender_name": "Zarina Mode",
+   "sender_tel": "0661249848",
+   "auto_send": false
+  },
+  "schema_v": 1
+ }
+}

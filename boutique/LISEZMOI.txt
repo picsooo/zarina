@@ -1,0 +1,22 @@
+ZARINA MODE — boutique en ligne + espace d'administration (Webminds)
+
+INSTALLATION SUR CPANEL
+1. Gestionnaire de fichiers > public_html : envoyer le zip puis « Extraire ».
+   (le contenu du zip va directement dans public_html : index.html, assets, admin, zm-api, uploads)
+2. Ouvrir https://VOTRE-DOMAINE/zm-api/check.php : toutes les lignes doivent être « OK ».
+   La base de données (SQLite) se crée toute seule au premier passage, avec les 22 produits.
+3. Activer le SSL (AutoSSL / Let's Encrypt dans cPanel), puis décommenter les 3 lignes HTTPS dans .htaccess.
+4. Admin : https://VOTRE-DOMAINE/admin/
+
+PREMIERS RÉGLAGES DANS L'ADMIN
+- Réglages : changer le mot de passe, e-mail qui reçoit les commandes.
+- Livraison & transporteur : choisir la société (Yalidine, ZR Express, ou une société Ecotrack),
+  coller ses clés API, « Tester la connexion », puis « Importer ses tarifs ».
+- Pixels & publicité : ID pixel Meta + jeton API de conversion, ID pixel TikTok + jeton, GA4.
+- Produits / Stock rapide : ajuster le stock réel (3 pièces par taille par défaut).
+
+MySQL (facultatif) : SQLite suffit. Pour MySQL, créer la base dans cPanel et remplir
+driver = 'mysql' + identifiants dans zm-api/config.php AVANT le premier lancement.
+
+Sauvegarde : le fichier zm-api/data/.ht.zarina.sqlite contient toute la boutique (commandes, produits…).
+Le télécharger régulièrement depuis le gestionnaire de fichiers.

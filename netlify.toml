@@ -6,3 +6,10 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
     X-Frame-Options = "DENY"
+
+# Le kit boutique (PHP) est pour l'hébergement cPanel, jamais servi par Netlify
+[[redirects]]
+  from = "/boutique/*"
+  to = "/404.html"
+  status = 404
+  force = true
