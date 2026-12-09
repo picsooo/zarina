@@ -428,6 +428,8 @@ case 'product_save': {
                 $size = mb_substr(trim((string)($s['size'] ?? '')), 0, 20); if ($size === '') continue;
                 $ref = trim((string)($s['ref'] ?? '')) ?: zm_ref($id, $cn, $size);
                 if (isset($keep[$ref])) $ref .= '-' . $si;
+                // deux produits au nom proche ne doivent jamais partager une référence
+                if (!isset($old[$ref])) { $b0 = $ref; $k = 2; while (isset($keep[$ref]) || $one('SELECT 1 x FROM zm_variants WHERE ref=?', [$ref])) $ref = $b0 . '-' . $k++; }
                 $keep[$ref] = 1;
                 $pr = ($s['price'] ?? '') === '' || $s['price'] === null ? null : max(0, (int)$s['price']);
                 if (isset($old[$ref])) $pdo->prepare('UPDATE zm_variants SET color_id=?, size=?, stock=?, price=?, sort=? WHERE ref=?')->execute([$cid, $size, max(0, (int)($s['stock'] ?? 0)), $pr, $si, $ref]);
