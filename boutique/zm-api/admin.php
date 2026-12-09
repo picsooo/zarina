@@ -414,7 +414,7 @@ case 'cats': {
     $rows = $all('SELECT c.*, (SELECT COUNT(*) FROM zm_products p WHERE p.cat=c.id) n, (SELECT COALESCE(SUM(v.stock),0) FROM zm_variants v JOIN zm_products p ON p.id=v.product_id WHERE p.cat=c.id) stock FROM zm_categories c ORDER BY sort,name');
     foreach ($rows as &$r) {
         // image proposée d'office : première photo du premier produit de la catégorie
-        $im = $one('SELECT c.imgs FROM zm_colors c JOIN zm_products p ON p.id=c.product_id WHERE p.cat=? ORDER BY p.sort, c.sort, c.id LIMIT 1', [$r['id']]);
+        $im = $one('SELECT c.imgs FROM zm_colors c JOIN zm_products p ON p.id=c.product_id WHERE p.cat=? AND c.imgs LIKE ? ORDER BY p.sort, c.sort, c.id LIMIT 1', [$r['id'], '%.%']);
         $r['auto'] = $im ? (jd($im['imgs'])[0] ?? '') : '';
     }
     json_out(['ok' => true, 'rows' => $rows]);
