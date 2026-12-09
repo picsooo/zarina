@@ -34,7 +34,7 @@ if (empty($_SESSION['uid'])) fail('Non connecté', 401);
 $ME = $_SESSION['user'];
 $ROLE = $_SESSION['role'];
 // La confirmatrice ne voit que les commandes et les clientes
-$CONF_OK = ['me', 'orders', 'order', 'order_save', 'order_call', 'orders_bulk', 'customers', 'password', 'carrier_send', 'export'];
+$CONF_OK = ['me', 'orders', 'order', 'order_save', 'order_call', 'orders_bulk', 'customers', 'password', 'carrier_send', 'export', 'yal_centers', 'yal_communes'];
 if ($ROLE !== 'admin' && !in_array($a, $CONF_OK, true)) fail('Accès réservé à l\'administrateur', 403);
 
 $J = fn($v) => json_encode($v, JSON_UNESCAPED_UNICODE);
@@ -226,8 +226,9 @@ case 'export': {
 case 'carrier_get': {
     $c = carrier_cfg();
     $mask = fn($v) => $v ? substr((string)$v, 0, 4) . str_repeat('•', 8) : '';
-    json_out(['ok' => true, 'cfg' => ['provider' => $c['provider'], 'ecotrack_host' => $c['ecotrack_host'] ?? '', 'id' => $c['id'] ?? '', 'token' => $mask($c['token'] ?? ''), 'key' => $mask($c['key'] ?? ''),
-        'from_wilaya' => (int)($c['from_wilaya'] ?? 16), 'auto_send' => !empty($c['auto_send'])], 'list' => carrier_list()]);
+    json_out(['ok' => true, 'cfg' => ['provider' => $c['provider'], 'ecotrack_host' => $c['ecotrack_host'] ?? '', 'id' => $c['id'] ?? '', 'token' => $mask($c['token'] ?? ''), 'key' => $mask($c['key'] ?? ''), 'hook_secret' => $mask($c['hook_secret'] ?? ''),
+        'from_wilaya' => (int)($c['from_wilaya'] ?? 16), 'auto_send' => !empty($c['auto_send'])], 'list' => carrier_list(),
+        'hook_url' => (((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . preg_replace('#/admin\.php$#', '/yalidine-hook.php', (string)($_SERVER['SCRIPT_NAME'] ?? '')))]);
 }
 case 'carrier_save': {
     $c = carrier_cfg();
@@ -236,11 +237,22 @@ case 'carrier_save': {
     $c['provider'] = $p;
     $c['ecotrack_host'] = trim((string)($b['ecotrack_host'] ?? ''));
     $c['id'] = trim((string)($b['id'] ?? ''));
-    foreach (['token', 'key'] as $k) if (isset($b[$k]) && !str_contains((string)$b[$k], '•')) $c[$k] = trim((string)$b[$k]);
+    foreach (['token', 'key', 'hook_secret'] as $k) if (isset($b[$k]) && !str_contains((string)$b[$k], '•')) $c[$k] = trim((string)$b[$k]);
     $c['from_wilaya'] = max(1, min(58, (int)($b['from_wilaya'] ?? 16)));
     set_setting('carrier', $c);
     zm_log($ME, 'Transporteur : ' . carrier_name($p));
     json_out(['ok' => true]);
+}
+case 'yal_centers': {
+    $c = carrier_cfg();
+    if ($c['provider'] !== 'yalidine') fail('Yalidine n\'est pas le transporteur choisi');
+    json_out(['ok' => true, 'rows' => yal_centers($c, max(1, min(58, (int)($_GET['w'] ?? 16))))]);
+}
+case 'yal_communes': {
+    $c = carrier_cfg();
+    if ($c['provider'] !== 'yalidine') fail('Yalidine n\'est pas le transporteur choisi');
+    $w = max(1, min(58, (int)($_GET['w'] ?? 16)));
+    json_out(['ok' => true, 'rows' => array_values(array_map(fn($x) => (string)$x['name'], array_filter(yal_list($c, 'communes', ['wilaya_id' => $w]), fn($x) => !empty($x['is_deliverable']))))]);
 }
 case 'carrier_test': { [$ok, $msg] = carrier_test(carrier_cfg()); json_out(['ok' => $ok, 'msg' => $msg]); }
 case 'carrier_send': {
@@ -462,9 +474,40 @@ case 'pixels_test': {
 }
 
 // ---------------------------------------------------------------- Réglages, utilisateurs, journal
+case 'catalog_opts': {
+    $s = settings();
+    $pal = $s['palette'] ?? null;
+    if (!is_array($pal) || !$pal) $pal = ZM_PALETTE;
+    $sz = $s['size_presets'] ?? null;
+    if (!is_array($sz) || !$sz) $sz = ZM_SIZE_PRESETS;
+    json_out(['ok' => true, 'palette' => array_values($pal), 'sizes' => $sz]);
+}
+case 'catalog_opts_save': {
+    if (isset($b['palette'])) {
+        $pal = [];
+        foreach ((array)$b['palette'] as $c) {
+            $n = mb_substr(trim((string)($c['n'] ?? '')), 0, 40);
+            $h = strtolower(trim((string)($c['hex'] ?? '')));
+            if ($n === '' || !preg_match('/^#[0-9a-f]{6}$/', $h)) continue;
+            $pal[mb_strtolower($n)] = ['n' => $n, 'hex' => $h];
+        }
+        set_setting('palette', array_values($pal));
+    }
+    if (isset($b['sizes'])) {
+        $sz = [];
+        foreach ((array)$b['sizes'] as $name => $list) {
+            $name = mb_substr(trim((string)$name), 0, 40);
+            $list = array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(trim((string)$x), 0, 20), (array)$list), fn($x) => $x !== '')));
+            if ($name !== '' && $list) $sz[$name] = array_slice($list, 0, 40);
+        }
+        set_setting('size_presets', $sz);
+    }
+    zm_log($ME, 'Couleurs / modèles de tailles modifiés');
+    json_out(['ok' => true]);
+}
 case 'settings_get': {
     $s = settings();
-    unset($s['pixels'], $s['carrier'], $s['schema_v']);
+    unset($s['pixels'], $s['carrier'], $s['schema_v'], $s['yal_events'], $s['palette'], $s['size_presets']);
     json_out(['ok' => true, 'set' => $s]);
 }
 case 'settings_save': {

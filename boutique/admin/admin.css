@@ -113,3 +113,14 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px}
  .burger{display:block}.main{padding:18px 16px 70px}.g2,.g3{grid-template-columns:1fr}.fg{grid-template-columns:1fr}.top h1{font-size:26px}
  .drawer{padding:18px 16px 60px}
 }
+/* nuancier */
+.pal{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.pal .sw{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#ddd);background:#fff;border-radius:999px;padding:5px 11px 5px 6px;font:500 12px/1 inherit;cursor:pointer;color:inherit}
+.pal .sw i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.15);flex:none}
+.pal .sw.on{border-color:#7a2e24;box-shadow:0 0 0 2px #7a2e24 inset;font-weight:700}
+.pal .sw.add{border-style:dashed;color:#7a2e24}
+.pal .sw b{margin-left:4px;color:#a33;cursor:pointer;font-size:14px}
+.cprev{width:40px;height:40px;border-radius:10px;border:1px solid rgba(0,0,0,.15);flex:none}
+.nuancier{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.nuancier button{aspect-ratio:1;border-radius:8px;border:1px solid rgba(0,0,0,.12);cursor:pointer}
+.nuancier button.on{outline:3px solid #7a2e24;outline-offset:2px}

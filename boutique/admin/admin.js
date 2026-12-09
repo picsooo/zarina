@@ -60,7 +60,7 @@ function boot() {
 // ---------------------------------------------------------------- structure
 var NAV = [
   ['dash', 'Tableau de bord', 'dash', 1], ['orders', 'Commandes', 'orders', 0], ['customers', 'Clientes', 'users', 0],
-  ['sep', 'Boutique'], ['products', 'Produits', 'prod', 1], ['stock', 'Stock rapide', 'stock', 1], ['cats', 'Catégories', 'cat', 1], ['promo', 'Codes promo', 'promo', 1],
+  ['sep', 'Boutique'], ['products', 'Produits', 'prod', 1], ['stock', 'Stock rapide', 'stock', 1], ['cats', 'Catégories & couleurs', 'cat', 1], ['promo', 'Codes promo', 'promo', 1],
   ['sep', 'Ventes'], ['shipping', 'Livraison & transporteur', 'ship', 1], ['pixels', 'Pixels & publicité', 'px', 1],
   ['sep', 'Compte'], ['settings', 'Réglages', 'set', 0], ['team', 'Équipe & journal', 'team', 1]
 ];
@@ -194,7 +194,7 @@ function orderDrawer(id, onChange) {
       (o.note ? '<div class="help" style="margin-top:10px"><b>Note de la cliente :</b> ' + h(o.note) + '</div>' : '') + '</div></div>' +
       '<div class="grid g2" style="margin-top:16px"><div class="card"><h2>Statut & transporteur</h2><label class="f"><span>Statut</span><select class="inp" id="dst">' + opts(ST, o.status) + '</select></label>' +
       (o.tracking ? '<p style="margin-top:12px">Suivi <b>' + h(o.tracking) + '</b> (' + h(o.carrier) + ')<br><span class="muted small">' + h(o.carrier_status || '') + '</span>' + (o.label ? '<br><a href="' + h(o.label) + '" target="_blank">Bordereau / étiquette ↗</a>' : '') + '</p>' :
-        (ME.carrier !== 'none' ? '<div style="margin-top:12px">' + (ME.carrier === 'yalidine' && o.mode === 'desk' ? '<label class="f"><span>ID du bureau Yalidine (stop desk)</span><input class="inp" id="dsd" placeholder="ex. 163001"></label><br>' : '') + '<button class="btn ox" id="dsend">Envoyer à ' + h(ME.carrierName) + '</button></div>' : '<p class="small muted" style="margin-top:12px">Branchez un transporteur dans « Livraison & transporteur » pour envoyer les colis en un clic.</p>')) +
+        (ME.carrier !== 'none' ? '<div style="margin-top:12px">' + (ME.carrier === 'yalidine' && o.mode === 'desk' ? '<label class="f"><span>Bureau Yalidine de la cliente</span><select class="inp" id="dsd"><option value="">Chargement des bureaux…</option></select></label><br>' : '') + '<button class="btn ox" id="dsend">Envoyer à ' + h(ME.carrierName) + '</button></div>' : '<p class="small muted" style="margin-top:12px">Branchez un transporteur dans « Livraison & transporteur » pour envoyer les colis en un clic.</p>')) +
       '<label class="f" style="margin-top:14px"><span>Note interne</span><textarea class="inp" data-k="admin_note" placeholder="Visible uniquement dans l\'admin">' + h(o.admin_note || '') + '</textarea></label></div>' +
       '<div class="card"><h2>Historique</h2><div class="tl">' + o.history.slice().reverse().map(function (x) { return '<div><b>' + h(ST[x.s] || x.s) + '</b> · ' + dt(x.t) + '<br><span class="muted small">' + h(x.u || '') + (x.x ? ' — ' + h(x.x) : '') + '</span></div>'; }).join('') + '</div></div></div>' +
       '<div class="acts" style="margin-top:18px"><button class="btn ox" id="dsave">Enregistrer</button>' + (ME.role === 'admin' ? '<button class="btn ghost" id="dbl">' + (o.blacklisted ? 'Retirer de la liste noire' : 'Mettre en liste noire') + '</button><button class="btn red" id="ddel" style="margin-left:auto">Supprimer</button>' : '') + '</div>';
@@ -207,6 +207,11 @@ function orderDrawer(id, onChange) {
       if (data.status === 'cancelled' && o.status !== 'cancelled') data.reason = prompt('Raison de l\'annulation (facultatif)') || '';
       api('order_save', data).then(function () { toast('Commande enregistrée'); load(); }).catch(function () {});
     };
+    if ($('#dsd', d)) api('yal_centers', null, 'w=' + o.wilaya).then(function (j) {
+      var cm = (o.commune || '').toLowerCase();
+      $('#dsd', d).innerHTML = '<option value="">Choisir le bureau…</option>' + j.rows.map(function (x) { return '<option value="' + x.id + '"' + (x.commune.toLowerCase() === cm ? ' selected' : '') + '>' + h(x.commune + ' — ' + x.name) + '</option>'; }).join('');
+    }).catch(function () {});
+    if (ME.carrier === 'yalidine' && o.mode === 'home') api('yal_communes', null, 'w=' + o.wilaya).then(function (j) { var dl = $('#dcl', d); if (dl && j.rows.length) dl.innerHTML = j.rows.map(function (x) { return '<option value="' + h(x) + '">'; }).join(''); }).catch(function () {});
     if ($('#dsend', d)) $('#dsend', d).onclick = function () { sendCarrier([o.id], { stopdesk_id: $('#dsd', d) ? $('#dsd', d).value : '' }, load); };
     if ($('#dbl', d)) $('#dbl', d).onclick = function () { var rm = !!o.blacklisted; var why = rm ? '' : prompt('Raison (ex. 2 colis refusés)'); if (!rm && why === null) return; api('blacklist', { tel: o.tel, reason: why, remove: rm }).then(load); };
     if ($('#ddel', d)) $('#ddel', d).onclick = function () { if (confirm('Supprimer définitivement la commande ' + o.num + ' ? Le stock sera remis.')) api('order_delete', { id: o.id }).then(close); };
@@ -246,7 +251,22 @@ VIEWS.products = function (v) {
     $$('#pf button').forEach(function (b) { b.onclick = function () { $$('#pf button').forEach(function (x) { x.classList.toggle('on', x === b); }); $$('.pcard', v).forEach(function (c) { c.style.display = !b.dataset.c || c.dataset.c === b.dataset.c ? '' : 'none'; }); }; });
   }).catch(function () {});
 };
-var PRESETS = { 'Du 36 au 50': ['36', '38', '40', '42', '44', '46', '48', '50'], 'Du 38 au 46': ['38', '40', '42', '44', '46'], 'Grandes tailles 44-56': ['44', '46', '48', '50', '52', '54', '56'], 'S / M / L / XL': ['S', 'M', 'L', 'XL'], 'Standard': ['Standard'] };
+var PRESETS = {}, PALETTE = [];
+function loadOpts(force) { if (PALETTE.length && !force) return Promise.resolve(); return api('catalog_opts').then(function (j) { PALETTE = j.palette; PRESETS = j.sizes; }); }
+function saveOpts() { return api('catalog_opts_save', { palette: PALETTE, sizes: PRESETS }); }
+// Nuancier pour créer une nouvelle couleur sans pipette : 12 teintes x 4 intensités + gris
+function nuancier() { var out = [], hues = [0, 15, 30, 45, 60, 90, 140, 175, 200, 220, 265, 320], li = [82, 65, 45, 28];
+  hues.forEach(function (hu) { li.forEach(function (l) { out.push(hsl2hex(hu, hu === 30 || hu === 15 ? 45 : 60, l)); }); });
+  ['#ffffff', '#f4f1ea', '#d9d9d9', '#b0b0b0', '#8a8a8a', '#5c5c5c', '#3a3a3c', '#1d1714'].forEach(function (x) { out.push(x); }); return out; }
+function hsl2hex(hh, ss, ll) { ss /= 100; ll /= 100; var k = function (n) { return (n + hh / 30) % 12; }, a = ss * Math.min(ll, 1 - ll), f = function (n) { return Math.round(255 * (ll - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); }
+function newColorDialog(done) {
+  var ov = document.createElement('div'); ov.className = 'ov'; document.body.appendChild(ov); var pick = '';
+  ov.innerHTML = '<div class="drawer" style="width:min(460px,100%)"><div class="dh"><h2>Nouvelle couleur</h2><button class="x">×</button></div><label class="f"><span>Nom de la couleur</span><input class="inp" id="ncn" placeholder="ex. Vert sapin"></label><p class="small muted" style="margin:14px 0 8px">Choisissez la teinte la plus proche :</p><div class="nuancier">' + nuancier().map(function (x) { return '<button data-h="' + x + '" style="background:' + x + '"></button>'; }).join('') + '</div><br><button class="btn ox" id="ncs">Ajouter au nuancier</button></div>';
+  $('.x', ov).onclick = function () { ov.remove(); };
+  $$('.nuancier button', ov).forEach(function (b) { b.onclick = function () { pick = b.dataset.h; $$('.nuancier button', ov).forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
+  $('#ncs', ov).onclick = function () { var n = $('#ncn', ov).value.trim(); if (!n) return toast('Donnez un nom à la couleur', 1); if (!pick) return toast('Choisissez une teinte', 1);
+    PALETTE = PALETTE.filter(function (c) { return c.n.toLowerCase() !== n.toLowerCase(); }); PALETTE.push({ n: n, hex: pick }); saveOpts().then(function () { ov.remove(); toast('Couleur « ' + n + ' » ajoutée'); done && done({ n: n, hex: pick }); }); };
+}
 function upload(file) { var f = new FormData(); f.append('f', file); return api('upload', f); }
 function productEditor(id) {
   var ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = '<div class="drawer"><div class="empty">Chargement…</div></div>'; document.body.appendChild(ov);
@@ -254,7 +274,7 @@ function productEditor(id) {
   function close() { ov.remove(); if ((location.hash || '').indexOf('products') > -1) VIEWS.products($('#view')); }
   ov.onclick = function (e) { if (e.target === ov) close(); };
   var go = function (p) { P = p; draw(); };
-  var ensureCats = CATS.length ? Promise.resolve() : api('products').then(function (j) { CATS = j.cats; });
+  var ensureCats = Promise.all([CATS.length ? Promise.resolve() : api('products').then(function (j) { CATS = j.cats; }), loadOpts()]);
   ensureCats.then(function () {
     if (id) api('product', null, 'id=' + encodeURIComponent(id)).then(function (j) { go(j.product); }); else go({ name: '', cat: (CATS[0] || {}).id, descr: '', price: '', old_price: '', video: '', badge: '', gt: 0, active: 1, colors: [{ name: '', hex: '#1d1714', imgs: [], sizes: [] }] });
   });
@@ -268,10 +288,11 @@ function productEditor(id) {
       '<label class="f full"><span>Vidéo (affichée à la place de la photo)</span><div class="acts"><input class="inp" id="pv" value="' + h(P.video || '') + '" placeholder="uploads/… ou assets/v/…mp4" style="flex:1"><label class="btn ghost sm">Envoyer une vidéo<input type="file" accept="video/*" id="pvf" hidden></label></div><small>Courte (5 à 15 s), sans son, idéalement moins de 5 Mo.</small></label>' +
       '<div class="full acts"><label class="chk"><input type="checkbox" id="pa"' + (+P.active ? ' checked' : '') + '> Visible sur le site</label><label class="chk"><input type="checkbox" id="pg"' + (+P.gt ? ' checked' : '') + '> Mettre en avant dans « Grande taille »</label></div></div></div>' +
       '<h3 class="bd" style="font-size:22px;margin:22px 0 10px">Couleurs, tailles & stock</h3>' + P.colors.map(function (c, ci) {
-        return '<div class="colbox" data-ci="' + ci + '"><div class="acts" style="align-items:flex-end"><label class="f" style="flex:1"><span>Couleur</span><input class="inp cn" value="' + h(c.name) + '" placeholder="ex. Beige"></label><label class="f"><span>Teinte</span><input type="color" class="inp ch" value="' + h(c.hex || '#999999') + '" style="width:60px;padding:3px;height:40px"></label>' + (P.colors.length > 1 ? '<button class="btn red sm cdel">Retirer</button>' : '') + '</div>' +
+        return '<div class="colbox" data-ci="' + ci + '"><div class="acts" style="align-items:flex-end"><label class="f" style="flex:1"><span>Couleur ' + (ci + 1) + '</span><input class="inp cn" value="' + h(c.name) + '" placeholder="Choisissez dans le nuancier ci-dessous"></label><span class="cprev" style="background:' + h(c.hex || '#ccc') + '"></span><input type="hidden" class="ch" value="' + h(c.hex || '#999999') + '">' + (P.colors.length > 1 ? '<button class="btn red sm cdel">Retirer</button>' : '') + '</div>' +
+          '<div class="pal">' + PALETTE.map(function (x) { return '<button type="button" class="sw' + (x.n.toLowerCase() === (c.name || '').toLowerCase() ? ' on' : '') + '" data-n="' + h(x.n) + '" data-h="' + h(x.hex) + '" title="' + h(x.n) + '"><i style="background:' + h(x.hex) + '"></i>' + h(x.n) + '</button>'; }).join('') + '<button type="button" class="sw add">+ Nouvelle couleur</button></div>' +
           '<div class="imgs">' + (c.imgs || []).map(function (u, ii) { return '<div class="im"><img src="' + img(u) + '"><button data-ii="' + ii + '" class="idel">×</button></div>'; }).join('') + '<label class="add">+<input type="file" accept="image/*" multiple hidden class="iadd"></label></div>' +
           '<table class="sz"><tr><th>Taille</th><th>Stock</th><th>Prix spécial (facultatif)</th><th></th></tr>' + (c.sizes || []).map(function (s, si) { return '<tr data-si="' + si + '"><td><input class="inp ss" value="' + h(s.size) + '"></td><td><input class="inp sst" type="number" min="0" value="' + (+s.stock || 0) + '"></td><td><input class="inp ssp" type="number" value="' + (s.price == null ? '' : s.price) + '"></td><td><button class="btn red sm sdel">×</button></td></tr>'; }).join('') + '</table>' +
-          '<div class="chips" style="margin-top:8px"><button class="sadd">+ Une taille</button>' + Object.keys(PRESETS).map(function (k) { return '<button class="spre" data-k="' + h(k) + '">' + h(k) + '</button>'; }).join('') + '</div></div>';
+          '<div class="chips" style="margin-top:8px"><button class="sadd">+ Une taille</button>' + Object.keys(PRESETS).map(function (k) { return '<button class="spre" data-k="' + h(k) + '">' + h(k) + '</button>'; }).join('') + (c.sizes.length ? '<button class="ssave">Enregistrer ces tailles comme modèle</button>' : '') + '</div>' + (ci > 0 ? '' : '') + '</div>';
       }).join('') + '<button class="btn ghost" id="cadd">+ Ajouter une couleur</button>' +
       '<div class="acts" style="margin-top:22px"><button class="btn ox" id="psave">Enregistrer le produit</button>' + (P.id ? '<button class="btn red" id="pdel" style="margin-left:auto">Supprimer</button>' : '') + '</div>';
     $('#px', d).onclick = close;
@@ -279,10 +300,14 @@ function productEditor(id) {
       P.name = $('#pn', d).value; P.cat = $('#pc', d).value; P.badge = $('#pb', d).value; P.price = $('#pp', d).value; P.old_price = $('#po', d).value; P.descr = $('#pd', d).value; P.video = $('#pv', d).value; P.active = $('#pa', d).checked ? 1 : 0; P.gt = $('#pg', d).checked ? 1 : 0;
       $$('.colbox', d).forEach(function (b) { var c = P.colors[+b.dataset.ci]; c.name = $('.cn', b).value; c.hex = $('.ch', b).value; $$('tr[data-si]', b).forEach(function (tr) { var s = c.sizes[+tr.dataset.si]; s.size = $('.ss', tr).value; s.stock = $('.sst', tr).value; s.price = $('.ssp', tr).value; }); });
     }
-    $('#cadd', d).onclick = function () { read(); P.colors.push({ name: '', hex: '#999999', imgs: [], sizes: (P.colors[0].sizes || []).map(function (s) { return { size: s.size, stock: 0, price: '' }; }) }); draw(); };
+    $('#cadd', d).onclick = function () { read(); P.colors.push({ name: '', hex: '#cccccc', imgs: [], sizes: (P.colors[0].sizes || []).map(function (s) { return { size: s.size, stock: 0, price: '' }; }) }); draw(); };
     $$('.colbox', d).forEach(function (b) {
       var c = P.colors[+b.dataset.ci];
       if ($('.cdel', b)) $('.cdel', b).onclick = function () { read(); P.colors.splice(+b.dataset.ci, 1); draw(); };
+      $$('.pal .sw:not(.add)', b).forEach(function (x) { x.onclick = function () { read(); c.name = x.dataset.n; c.hex = x.dataset.h; draw(); }; });
+      $('.pal .add', b).onclick = function () { read(); newColorDialog(function (nc) { c.name = nc.n; c.hex = nc.hex; draw(); }); };
+      $('.cn', b).oninput = function () { var v = this.value.trim().toLowerCase(), m = PALETTE.filter(function (x) { return x.n.toLowerCase() === v; })[0]; if (m) { $('.ch', b).value = m.hex; $('.cprev', b).style.background = m.hex; } };
+      if ($('.ssave', b)) $('.ssave', b).onclick = function () { read(); var nm = prompt('Nom du modèle de tailles (ex. « Robes 38-48 »)'); if (!nm) return; PRESETS[nm] = c.sizes.map(function (x) { return x.size; }).filter(Boolean); saveOpts().then(function () { toast('Modèle « ' + nm + ' » enregistré'); draw(); }); };
       $('.sadd', b).onclick = function () { read(); c.sizes.push({ size: '', stock: 1, price: '' }); draw(); };
       $$('.spre', b).forEach(function (x) { x.onclick = function () { read(); var have = c.sizes.map(function (s) { return s.size; }); PRESETS[x.dataset.k].forEach(function (s) { if (have.indexOf(s) < 0) c.sizes.push({ size: s, stock: 1, price: '' }); }); draw(); }; });
       $$('.sdel', b).forEach(function (x) { x.onclick = function () { read(); c.sizes.splice(+x.closest('tr').dataset.si, 1); draw(); }; });
@@ -310,15 +335,26 @@ VIEWS.stock = function (v) {
 
 // ---------------------------------------------------------------- catégories
 VIEWS.cats = function (v) {
-  title('Catégories', '<button class="btn ox" id="csave">Enregistrer</button>');
+  title('Catégories, couleurs & tailles', '<button class="btn ox" id="csave">Enregistrer les catégories</button>');
   api('cats').then(function (j) {
     var rows = j.rows;
     function draw() {
-      v.innerHTML = '<div class="tw"><table class="t"><tr><th>Nom</th><th>Produits</th><th>Visible</th><th></th></tr>' + rows.map(function (c, i) { return '<tr data-i="' + i + '"><td><input class="inp cn" value="' + h(c.name) + '"></td><td>' + (c.n || 0) + '</td><td><input type="checkbox" class="ca"' + (+c.active ? ' checked' : '') + '></td><td class="acts">' + (i ? '<button class="btn ghost sm up">↑</button>' : '') + (+c.n ? '' : '<button class="btn red sm del">Supprimer</button>') + '</td></tr>'; }).join('') + '</table></div><button class="btn ghost" id="cadd" style="margin-top:12px">+ Ajouter une catégorie</button>';
+      v.innerHTML = '<h2 class="bd" style="font-size:22px;margin-bottom:10px">Catégories</h2><div class="tw"><table class="t"><tr><th>Nom</th><th>Produits</th><th>Visible</th><th></th></tr>' + rows.map(function (c, i) { return '<tr data-i="' + i + '"><td><input class="inp cn" value="' + h(c.name) + '"></td><td>' + (c.n || 0) + '</td><td><input type="checkbox" class="ca"' + (+c.active ? ' checked' : '') + '></td><td class="acts">' + (i ? '<button class="btn ghost sm up">↑</button>' : '') + (+c.n ? '' : '<button class="btn red sm del">Supprimer</button>') + '</td></tr>'; }).join('') + '</table></div><button class="btn ghost" id="cadd" style="margin-top:12px">+ Ajouter une catégorie</button><div id="opts"></div>';
+      drawOpts();
       $('#cadd').onclick = function () { read(); rows.push({ id: '', name: '', active: 1, n: 0 }); draw(); };
       $$('tr[data-i]', v).forEach(function (tr) { var i = +tr.dataset.i; if ($('.up', tr)) $('.up', tr).onclick = function () { read(); rows.splice(i - 1, 0, rows.splice(i, 1)[0]); draw(); }; if ($('.del', tr)) $('.del', tr).onclick = function () { read(); rows.splice(i, 1); draw(); }; });
     }
     function read() { $$('tr[data-i]', v).forEach(function (tr) { var c = rows[+tr.dataset.i]; c.name = $('.cn', tr).value; c.active = $('.ca', tr).checked ? 1 : 0; }); }
+    function drawOpts() {
+      loadOpts().then(function () {
+        var o = $('#opts', v); if (!o) return;
+        o.innerHTML = '<div class="card" style="margin-top:22px"><h2>Nuancier de couleurs</h2><p class="small muted" style="margin-bottom:10px">Les couleurs proposées dans la fiche produit. Ajoutez vos coloris ou retirez ceux que vous ne vendez pas.</p><div class="pal">' + PALETTE.map(function (x, i) { return '<span class="sw"><i style="background:' + h(x.hex) + '"></i>' + h(x.n) + '<b data-pd="' + i + '" title="Retirer">×</b></span>'; }).join('') + '<button type="button" class="sw add">+ Nouvelle couleur</button></div></div>' +
+          '<div class="card" style="margin-top:16px"><h2>Modèles de tailles</h2><p class="small muted" style="margin-bottom:10px">Un clic sur un modèle dans la fiche produit ajoute toutes ses tailles. Créez-en depuis une fiche produit avec « Enregistrer ces tailles comme modèle ».</p>' + Object.keys(PRESETS).map(function (k) { return '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:8px 0"><span><b>' + h(k) + '</b> <span class="muted small">' + h(PRESETS[k].join(' · ')) + '</span></span><button class="btn red sm" data-sd="' + h(k) + '">Retirer</button></div>'; }).join('') + '</div>';
+        $$('[data-pd]', o).forEach(function (x) { x.onclick = function () { PALETTE.splice(+x.dataset.pd, 1); saveOpts().then(drawOpts); }; });
+        $('.pal .add', o).onclick = function () { newColorDialog(drawOpts); };
+        $$('[data-sd]', o).forEach(function (x) { x.onclick = function () { if (!confirm('Retirer le modèle « ' + x.dataset.sd + ' » ?')) return; delete PRESETS[x.dataset.sd]; saveOpts().then(drawOpts); }; });
+      }).catch(function () {});
+    }
     draw();
     $('#csave').onclick = function () { read(); api('cats_save', { rows: rows }).then(function () { toast('Catégories enregistrées'); VIEWS.cats(v); }); };
   }).catch(function () {});
@@ -357,6 +393,7 @@ VIEWS.shipping = function (v) {
       '<label class="f" id="cid"><span>API ID</span><input class="inp" id="cidv" value="' + h(c.id) + '"></label>' +
       '<label class="f" id="ctok"><span>Token / clé API</span><input class="inp" id="ctokv" value="' + h(c.token) + '"></label>' +
       '<label class="f" id="ckey"><span>Key</span><input class="inp" id="ckeyv" value="' + h(c.key) + '"></label>' +
+      '<label class="f full" id="chook"><span>Clé secrète du webhook Yalidine (suivi automatique)</span><input class="inp" id="chookv" value="' + h(c.hook_secret) + '"><small>Adresse du webhook à déclarer chez Yalidine : <b>' + h(r[0].hook_url) + '</b></small></label>' +
       '<label class="f"><span>Wilaya de départ des colis</span><select class="inp" id="cfrom">' + rows.map(function (w) { return '<option value="' + w.code + '"' + (+w.code === +c.from_wilaya ? ' selected' : '') + '>' + w.code + ' · ' + h(w.name) + '</option>'; }).join('') + '</select></label></div>' +
       '<div class="acts" style="margin-top:14px"><button class="btn ox" id="csv">Enregistrer</button><button class="btn ghost" id="ctest">Tester la connexion</button><button class="btn ghost" id="crates">Importer ses tarifs</button></div></div>' +
       '<div class="card help" id="chelp"></div></div>' +
@@ -365,7 +402,7 @@ VIEWS.shipping = function (v) {
       '<div class="tw"><table class="t"><tr><th>Wilaya</th><th>Active</th><th>Domicile (DA)</th><th>Bureau / stop desk (DA)</th><th>Délai</th></tr>' + rows.map(function (w) { return '<tr data-c="' + w.code + '"><td>' + w.code + ' · ' + h(w.name) + '</td><td><input type="checkbox" class="wa"' + (+w.active ? ' checked' : '') + '></td><td><input class="inp wh" type="number" value="' + (w.home_price == null ? '' : w.home_price) + '" placeholder="non livré"></td><td><input class="inp wd" type="number" value="' + (w.desk_price == null ? '' : w.desk_price) + '" placeholder="non proposé"></td><td><input class="inp wl" value="' + h(w.delay || '') + '"></td></tr>'; }).join('') + '</table></div></div>';
     var HELP = {
       none: '<b>Envoi manuel.</b> Les commandes confirmées restent dans l\'admin ; vous les saisissez vous-même chez votre livreur. Choisissez un transporteur dans la liste pour envoyer les colis en un clic depuis chaque commande.',
-      yalidine: '<b>Yalidine.</b> Dans votre espace Yalidine, menu <b>Développement → Gestion des tokens</b> : créez un token, copiez l\'<b>API ID</b> et l\'<b>API Token</b> ici. Pour une livraison en bureau, l\'admin vous demandera l\'identifiant du bureau Yalidine.',
+      yalidine: '<b>Yalidine.</b> Dans votre espace Yalidine, menu <b>Développement → Gestion des tokens</b> : créez un token, copiez l\'<b>API ID</b> et l\'<b>API Token</b> ici. La commune est vérifiée avec la liste officielle Yalidine, et pour une livraison en bureau vous choisissez le bureau dans une liste.<br><br><b>Suivi automatique :</b> dans Yalidine, menu <b>Webhooks</b>, créez un webhook avec l\'adresse indiquée à gauche et l\'événement « parcel_status_updated », puis collez ici sa clé secrète. Les commandes passent alors toutes seules en « Livrée » ou « Retournée ».',
       procolis: '<b>ZR Express.</b> Dans votre compte ZR Express (Procolis), rubrique API : copiez le <b>Token</b> et la <b>Key</b>. Les colis sont créés « confirmés, prêts à expédier ».',
       eco: '<b>Société Ecotrack</b> (DHD, Conexlog, Rocket, World Express…). Dans le tableau de bord de votre livreur, rubrique <b>API</b> : copiez le <b>token</b> (clé API). Une seule valeur suffit.'
     };
@@ -375,10 +412,11 @@ VIEWS.shipping = function (v) {
       $('#cid').style.display = p === 'yalidine' ? '' : 'none';
       $('#ctok').style.display = p === 'none' ? 'none' : '';
       $('#ckey').style.display = p === 'procolis' ? '' : 'none';
+      $('#chook').style.display = p === 'yalidine' ? '' : 'none';
       $('#chelp').innerHTML = HELP[eco ? 'eco' : p] + '<br><br>Une fois branché : bouton <b>« Envoyer au transporteur »</b> dans chaque commande (ou plusieurs d\'un coup), numéro de suivi enregistré, et bouton <b>« Mettre à jour les suivis »</b> qui passe les colis en « Livrée » ou « Retournée » automatiquement.';
     }
     $('#cp').onchange = upd; upd();
-    function saveC() { return api('carrier_save', { provider: $('#cp').value, ecotrack_host: $('#chost').value, id: $('#cidv').value, token: $('#ctokv').value, key: $('#ckeyv').value, from_wilaya: $('#cfrom').value }).then(function () { ME.carrier = $('#cp').value; ME.carrierName = list[ME.carrier]; }); }
+    function saveC() { return api('carrier_save', { provider: $('#cp').value, ecotrack_host: $('#chost').value, id: $('#cidv').value, token: $('#ctokv').value, key: $('#ckeyv').value, hook_secret: $('#chookv').value, from_wilaya: $('#cfrom').value }).then(function () { ME.carrier = $('#cp').value; ME.carrierName = list[ME.carrier]; }); }
     $('#csv').onclick = function () { saveC().then(function () { toast('Transporteur enregistré'); }); };
     $('#ctest').onclick = function () { saveC().then(function () { return api('carrier_test', {}); }).then(function (j) { toast(j.msg, !j.ok); }).catch(function () {}); };
     $('#crates').onclick = function () {

@@ -28,6 +28,55 @@ function eco_host(array $c): string {
     return rtrim($h, '/') . '/';
 }
 function yal_h(array $c): array { return ['X-API-ID' => (string)$c['id'], 'X-API-TOKEN' => (string)$c['token'], 'Content-Type' => 'application/json']; }
+
+// ---------------------------------------------------------------- Yalidine : listes officielles (wilayas, communes, bureaux) mises en cache 7 jours
+const YAL_API = 'https://api.yalidine.app/v1/';
+function zm_norm(string $s): string {
+    $s = mb_strtolower(trim($s));
+    $s = strtr($s, ['à'=>'a','â'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','î'=>'i','ï'=>'i','ô'=>'o','ö'=>'o','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','œ'=>'oe']);
+    return preg_replace('/[^a-z0-9]/', '', $s);
+}
+/** Liste paginée Yalidine (wilayas, communes, centers), en cache */
+function yal_list(array $c, string $res, array $q = [], bool $fresh = false): array {
+    $f = dirname(zm_cfg()['sqlite_file']) . '/.ht.yal_' . $res . '_' . md5(json_encode($q)) . '.json';
+    if (!$fresh && is_file($f) && filemtime($f) > time() - 7 * 86400) { $d = json_decode((string)file_get_contents($f), true); if (is_array($d) && $d) return $d; }
+    $out = [];
+    for ($page = 1; $page <= 10; $page++) {
+        $r = http_req('GET', YAL_API . $res . '/?' . http_build_query($q + ['page' => $page, 'page_size' => 1000]), yal_h($c));
+        if ($r['code'] !== 200 || !is_array($r['json'])) break;
+        foreach (($r['json']['data'] ?? []) as $row) $out[] = $row;
+        if (empty($r['json']['has_more'])) break;
+    }
+    if ($out) @file_put_contents($f, json_encode($out, JSON_UNESCAPED_UNICODE));
+    return $out;
+}
+function yal_wilaya_name(array $c, int $code): string {
+    foreach (yal_list($c, 'wilayas') as $w) if ((int)$w['id'] === $code) return (string)$w['name'];
+    return (string)(shipping_table(true)[$code]['n'] ?? '');
+}
+/** Trouve la commune Yalidine correspondant au nom saisi : [nom exact Yalidine | null, suggestions] */
+function yal_commune(array $c, int $w, string $name): array {
+    $list = yal_list($c, 'communes', ['wilaya_id' => $w]);
+    $n = zm_norm($name);
+    $names = array_map(fn($x) => (string)$x['name'], $list);
+    foreach ($names as $x) if (zm_norm($x) === $n) return [$x, []];
+    $part = array_values(array_filter($names, fn($x) => $n !== '' && (str_contains(zm_norm($x), $n) || str_contains($n, zm_norm($x)))));
+    if (count($part) === 1) return [$part[0], []];
+    if (!$part) { usort($names, fn($a, $b) => levenshtein(zm_norm($a), $n) <=> levenshtein(zm_norm($b), $n)); $part = array_slice($names, 0, 4); }
+    return [null, array_slice($part, 0, 6)];
+}
+/** Bureaux (stop desk) Yalidine d'une wilaya */
+function yal_centers(array $c, int $w): array {
+    return array_map(fn($x) => ['id' => (int)$x['center_id'], 'name' => (string)$x['name'], 'address' => (string)($x['address'] ?? ''), 'commune' => (string)$x['commune_name']], yal_list($c, 'centers', ['wilaya_id' => $w]));
+}
+/** Statut transporteur → statut boutique */
+function carrier_map_status(string $txt): ?string {
+    $l = mb_strtolower(trim($txt));
+    if ($l === '') return null;
+    if (preg_match('/retour|return|rembours|annul|refus/u', $l)) return 'returned';
+    if (preg_match('/(^|[^a-z])(livr[ée]e?s?|delivered|encaiss[ée]e?s?)($|[^a-zé])/u', $l) && !preg_match('/en cours|non livr|en livraison|pour livreur/u', $l)) return 'delivered';
+    return null;
+}
 function zr_h(array $c): array { return ['token' => (string)$c['token'], 'key' => (string)$c['key'], 'Content-Type' => 'application/json']; }
 function eco_h(array $c): array { return ['Authorization' => 'Bearer ' . $c['token'], 'Content-Type' => 'application/json', 'Accept' => 'application/json']; }
 
@@ -35,7 +84,7 @@ function eco_h(array $c): array { return ['Authorization' => 'Bearer ' . $c['tok
 function carrier_test(array $c): array {
     $p = $c['provider'];
     if ($p === 'none') return [false, 'Aucun transporteur choisi'];
-    if ($p === 'yalidine') { $r = http_req('GET', 'https://api.yalidine.app/v1/wilayas/', yal_h($c)); return [$r['code'] === 200, $r['code'] === 200 ? 'Connexion Yalidine réussie' : 'Refusé par Yalidine (code ' . $r['code'] . ')']; }
+    if ($p === 'yalidine') { $r = http_req('GET', YAL_API . 'wilayas/', yal_h($c)); return [$r['code'] === 200, $r['code'] === 200 ? 'Connexion Yalidine réussie' : 'Refusé par Yalidine (code ' . $r['code'] . ')']; }
     if ($p === 'procolis') { $r = http_req('GET', 'https://procolis.com/api_v1/token', zr_h($c)); $ok = $r['code'] === 200 && (($r['json']['Statut'] ?? '') === 'Accès activé'); return [$ok, $ok ? 'Connexion ZR Express réussie' : 'Refusé par ZR Express (code ' . $r['code'] . ')']; }
     $r = http_req('GET', eco_host($c) . 'api/v1/get/wilayas', eco_h($c));
     return [$r['code'] === 200, $r['code'] === 200 ? 'Connexion réussie' : 'Refusé (code ' . $r['code'] . ($r['err'] ? ', ' . $r['err'] : '') . ')'];
@@ -49,15 +98,35 @@ function carrier_send(array $o, array $items, array $c, array $opt = []): array 
     $amount = (int)$o['total'];
     if ($p === 'yalidine') {
         $parts = preg_split('/\s+/', trim($o['name']), 2);
-        $from = shipping_table(true)[(int)($c['from_wilaya'] ?? 16)]['n'] ?? 'Alger';
+        $wc = (int)$o['wilaya'];
+        $wname = yal_wilaya_name($c, $wc);
+        $from = yal_wilaya_name($c, (int)($c['from_wilaya'] ?? 16));
+        if ($wname === '' || $from === '') return [false, 'Yalidine : liste des wilayas indisponible (vérifiez la connexion)', ''];
+        $desk = $o['mode'] === 'desk';
+        $sid = (int)($opt['stopdesk_id'] ?? 0);
+        if ($desk) {
+            $centers = yal_centers($c, $wc);
+            if (!$sid) {
+                $cn = zm_norm((string)($opt['commune'] ?? $o['commune']));
+                $same = array_values(array_filter($centers, fn($x) => zm_norm($x['commune']) === $cn));
+                if (count($same) === 1) $sid = $same[0]['id']; elseif (count($centers) === 1) $sid = $centers[0]['id'];
+            }
+            $ctr = array_values(array_filter($centers, fn($x) => $x['id'] === $sid))[0] ?? null;
+            if (!$ctr) return [false, 'Choisissez le bureau Yalidine de la cliente (' . count($centers) . ' bureaux dans la wilaya)', ''];
+            $commune = $ctr['commune'];
+        } else {
+            [$commune, $sugg] = yal_commune($c, $wc, (string)($opt['commune'] ?? $o['commune']));
+            if (!$commune) return [false, 'Commune « ' . ($opt['commune'] ?? $o['commune']) . ' » inconnue chez Yalidine' . ($sugg ? '. Proches : ' . implode(', ', $sugg) : '') . '. Corrigez la commune dans la commande.', ''];
+        }
+        // Le total encaissé inclut déjà nos frais de livraison : freeshipping=true pour que Yalidine ne les ajoute pas une 2e fois
         $d = ['order_id' => $o['num'], 'from_wilaya_name' => $from, 'firstname' => $parts[0], 'familyname' => $parts[1] ?? $parts[0], 'contact_phone' => $o['tel'],
-            'address' => $o['addr'] ?: $o['commune'], 'to_commune_name' => $opt['commune'] ?? $o['commune'], 'to_wilaya_name' => $w['n'], 'product_list' => mb_substr($prod, 0, 250),
-            'price' => $amount, 'do_insurance' => false, 'declared_value' => $amount, 'length' => 30, 'width' => 25, 'height' => 8, 'weight' => 1, 'freeshipping' => false,
-            'is_stopdesk' => $o['mode'] === 'desk', 'has_exchange' => false];
-        if ($o['mode'] === 'desk') { if (empty($opt['stopdesk_id'])) return [false, 'Pour Yalidine en bureau, indiquez l\'identifiant du bureau (stopdesk_id)', '']; $d['stopdesk_id'] = (int)$opt['stopdesk_id']; }
-        $r = http_req('POST', 'https://api.yalidine.app/v1/parcels/', yal_h($c), [$d]);
+            'address' => $o['addr'] ?: $commune, 'to_commune_name' => $commune, 'to_wilaya_name' => $wname, 'product_list' => mb_substr($prod, 0, 250),
+            'price' => $amount, 'do_insurance' => false, 'declared_value' => $amount, 'length' => 30, 'width' => 25, 'height' => 8, 'weight' => 1, 'freeshipping' => true,
+            'is_stopdesk' => $desk, 'has_exchange' => false];
+        if ($desk) $d['stopdesk_id'] = $sid;
+        $r = http_req('POST', YAL_API . 'parcels/', yal_h($c), [$d]);
         $res = $r['json'][$o['num']] ?? null;
-        if ($res && (($res['success'] ?? false) === true || ($res['status'] ?? '') === 'true' || !empty($res['tracking']))) return [true, (string)$res['tracking'], (string)($res['label'] ?? '')];
+        if ($res && (($res['success'] ?? false) === true || ($res['success'] ?? '') === 'true' || !empty($res['tracking']))) return [true, (string)$res['tracking'], (string)($res['label'] ?? '')];
         return [false, 'Yalidine : ' . ($res['message'] ?? ('erreur ' . $r['code'] . ' ' . mb_substr($r['body'], 0, 200))), ''];
     }
     if ($p === 'procolis') {
@@ -85,13 +154,10 @@ function carrier_send(array $o, array $items, array $c, array $opt = []): array 
 function carrier_track(string $tracking, array $c): array {
     $p = $c['provider'];
     $txt = '';
-    if ($p === 'yalidine') { $r = http_req('GET', 'https://api.yalidine.app/v1/parcels/' . rawurlencode($tracking), yal_h($c)); $txt = (string)($r['json']['data'][0]['last_status'] ?? ''); }
+    if ($p === 'yalidine') { $r = http_req('GET', YAL_API . 'parcels/' . rawurlencode($tracking), yal_h($c)); $txt = (string)($r['json']['data'][0]['last_status'] ?? ''); }
     elseif ($p === 'procolis') { $r = http_req('POST', 'https://procolis.com/api_v1/lire', zr_h($c), ['Colis' => [['Tracking' => $tracking]]]); $txt = (string)($r['json']['Colis'][0]['Situation'] ?? ''); }
     elseif (str_starts_with($p, 'eco_')) { $r = http_req('GET', eco_host($c) . 'api/v1/get/tracking/info?tracking=' . rawurlencode($tracking), eco_h($c)); $j = $r['json'] ?? []; $act = $j['activity'] ?? []; $txt = (string)(is_array($act) && $act ? (end($act)['status'] ?? '') : ($j['status'] ?? '')); }
-    $l = mb_strtolower($txt);
-    $map = null;
-    if (preg_match('/retour|return|rembours|annul|refus/u', $l)) $map = 'returned';
-    elseif (preg_match('/livr[ée]|delivered|encaiss/u', $l) && !preg_match('/en cours|non livr|en livraison/u', $l)) $map = 'delivered';
+    $map = carrier_map_status($txt);
     return [$txt, $map];
 }
 
@@ -107,11 +173,12 @@ function carrier_rates(array $c): array {
         foreach (($r['json']['livraison'] ?? []) as $w) if (isset($w['wilaya_id'])) $out[(int)$w['wilaya_id']] = [(int)($w['tarif'] ?? 0) ?: null, (int)($w['tarif_stopdesk'] ?? 0) ?: null];
     } elseif ($p === 'yalidine') {
         $from = (int)($c['from_wilaya'] ?? 16);
+        @set_time_limit(240);
         for ($i = 1; $i <= 58; $i++) {
-            $r = http_req('GET', "https://api.yalidine.app/v1/fees/?from_wilaya_id=$from&to_wilaya_id=$i", yal_h($c), null, 8);
+            $r = http_req('GET', YAL_API . "fees/?from_wilaya_id=$from&to_wilaya_id=$i", yal_h($c), null, 8);
             $pc = $r['json']['per_commune'] ?? [];
             if ($pc) { $f = reset($pc); $out[$i] = [(int)($f['express_home'] ?? 0) ?: null, (int)($f['express_desk'] ?? 0) ?: null]; }
-            usleep(220000);
+            usleep(1300000); // Yalidine : 50 requêtes / minute maximum
         }
     }
     return $out;

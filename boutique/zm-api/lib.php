@@ -164,6 +164,22 @@ function ship_price(int $w, string $mode): ?int {
     if (!isset($t[$w])) return null;
     return $mode === 'desk' ? $t[$w]['desk'] : ($mode === 'home' ? $t[$w]['home'] : null);
 }
+// Nuancier de couleurs proposé dans l'admin (modifiable dans Catégories > Couleurs)
+const ZM_PALETTE = [
+    ['n' => 'Noir', 'hex' => '#1d1714'], ['n' => 'Blanc', 'hex' => '#f4f1ea'], ['n' => 'Écru', 'hex' => '#efe6d2'], ['n' => 'Beige', 'hex' => '#d9c6a8'],
+    ['n' => 'Camel', 'hex' => '#b88a53'], ['n' => 'Marron', 'hex' => '#5a3a2a'], ['n' => 'Chocolat', 'hex' => '#4a2a20'], ['n' => 'Taupe', 'hex' => '#8b7d6b'],
+    ['n' => 'Gris', 'hex' => '#8a8a8a'], ['n' => 'Anthracite', 'hex' => '#3a3a3c'], ['n' => 'Rouge', 'hex' => '#b3262b'], ['n' => 'Bordeaux', 'hex' => '#6d1f2a'],
+    ['n' => 'Rose poudré', 'hex' => '#e8c4c0'], ['n' => 'Fuchsia', 'hex' => '#c2185b'], ['n' => 'Mauve', 'hex' => '#b08cc0'], ['n' => 'Violet', 'hex' => '#5e3a87'],
+    ['n' => 'Bleu ciel', 'hex' => '#9cc6e4'], ['n' => 'Bleu roi', 'hex' => '#2747b8'], ['n' => 'Bleu marine', 'hex' => '#23306b'], ['n' => 'Bleu nuit', 'hex' => '#1f2a4a'],
+    ['n' => 'Jean', 'hex' => '#3e5878'], ['n' => 'Turquoise', 'hex' => '#45c3c9'], ['n' => "Vert d'eau", 'hex' => '#a8d5c2'], ['n' => 'Vert', 'hex' => '#2f7a5e'],
+    ['n' => 'Vert olive', 'hex' => '#6b6a3c'], ['n' => 'Kaki', 'hex' => '#7a7444'], ['n' => 'Moutarde', 'hex' => '#c9a227'], ['n' => 'Orange', 'hex' => '#d9772b'],
+    ['n' => 'Corail', 'hex' => '#e8735f'], ['n' => 'Doré', 'hex' => '#c9aa7f'], ['n' => 'Argenté', 'hex' => '#c0c0c0'], ['n' => 'Léopard', 'hex' => '#b88a53'],
+];
+const ZM_SIZE_PRESETS = [
+    'Du 36 au 50' => ['36', '38', '40', '42', '44', '46', '48', '50'], 'Du 38 au 46' => ['38', '40', '42', '44', '46'],
+    'Grandes tailles 44-56' => ['44', '46', '48', '50', '52', '54', '56'], 'S / M / L / XL' => ['S', 'M', 'L', 'XL'], 'Taille unique' => ['Standard'],
+];
+
 function default_communes(): array { static $c = null; if ($c === null) $c = json_decode((string)@file_get_contents(__DIR__ . '/communes-dz.json'), true) ?: []; return $c; }
 
 /** Code promo : renvoie [remise, livraison offerte] ou un message d'erreur */
