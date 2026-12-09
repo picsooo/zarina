@@ -31,7 +31,7 @@ if ($name === '' || mb_strlen($name) > 120) fail('Indiquez votre nom');
 if (!preg_match('/^0[5-7]\d{8}$/', $tel)) fail('Numéro de téléphone invalide (ex. 0661 23 45 67)');
 if ($tel2 !== '' && !preg_match('/^0[2-7]\d{7,8}$/', $tel2)) $tel2 = '';
 if ($w < 1 || $w > 58) fail('Choisissez votre wilaya');
-if (!in_array($mode, ['home', 'desk', 'shop'], true)) fail('Choisissez le mode de livraison');
+if (!in_array($mode, ['home', 'desk'], true)) fail('Choisissez le mode de livraison');
 if ($mode !== 'shop' && $commune === '') fail('Choisissez votre commune');
 if ($mode === 'home' && $addr === '') fail('Indiquez votre adresse');
 if (!is_array($items) || !$items || count($items) > 30) fail('Panier vide');

@@ -367,7 +367,21 @@ case 'product_delete': {
 }
 case 'product_toggle': { $pdo->prepare('UPDATE zm_products SET active=1-active WHERE id=?')->execute([(string)($b['id'] ?? '')]); json_out(['ok' => true]); }
 case 'products_order': { $up = $pdo->prepare('UPDATE zm_products SET sort=? WHERE id=?'); foreach ((array)($b['ids'] ?? []) as $i => $id) $up->execute([$i, (string)$id]); json_out(['ok' => true]); }
-case 'stock_save': { $up = $pdo->prepare('UPDATE zm_variants SET stock=? WHERE ref=?'); foreach ((array)($b['rows'] ?? []) as $r) $up->execute([max(0, (int)$r['stock']), (string)$r['ref']]); json_out(['ok' => true]); }
+case 'stock_overview': {
+    $ps = []; $cn = [];
+    foreach ($all('SELECT id,name FROM zm_categories') as $c) $cn[$c['id']] = $c['name'];
+    foreach ($all('SELECT id,name,cat,active FROM zm_products ORDER BY sort, created DESC') as $p) $ps[$p['id']] = ['id' => $p['id'], 'name' => $p['name'], 'cat' => $p['cat'], 'catn' => $cn[$p['cat']] ?? '', 'active' => (int)$p['active'], 'img' => '', 'colors' => []];
+    foreach ($all('SELECT * FROM zm_colors ORDER BY sort,id') as $c) {
+        if (!isset($ps[$c['product_id']])) continue;
+        $im = jd($c['imgs'])[0] ?? '';
+        if ($ps[$c['product_id']]['img'] === '') $ps[$c['product_id']]['img'] = $im;
+        $ps[$c['product_id']]['colors'][$c['id']] = ['name' => $c['name'], 'hex' => $c['hex'], 'img' => $im, 'sizes' => []];
+    }
+    foreach ($all('SELECT * FROM zm_variants ORDER BY sort,id') as $v) if (isset($ps[$v['product_id']]['colors'][$v['color_id']])) $ps[$v['product_id']]['colors'][$v['color_id']]['sizes'][] = ['ref' => $v['ref'], 'size' => $v['size'], 'stock' => max(0, (int)$v['stock'])];
+    foreach ($ps as &$p) $p['colors'] = array_values($p['colors']);
+    json_out(['ok' => true, 'rows' => array_values($ps), 'low' => (int)(settings()['low_stock'] ?? 1)]);
+}
+case 'stock_save': { $up = $pdo->prepare('UPDATE zm_variants SET stock=? WHERE ref=?'); foreach ((array)($b['rows'] ?? []) as $r) $up->execute([max(0, (int)$r['stock']), (string)$r['ref']]); zm_log($ME, 'Stock modifié' . (!empty($b['name']) ? ' : ' . mb_substr((string)$b['name'], 0, 80) : '') . ' (' . count((array)($b['rows'] ?? [])) . ' taille(s))'); json_out(['ok' => true]); }
 case 'upload': {
     if (empty($_FILES['f']) || $_FILES['f']['error'] !== UPLOAD_ERR_OK) fail('Fichier non reçu (taille maximale du serveur dépassée ?)');
     $f = $_FILES['f'];
@@ -396,7 +410,15 @@ case 'upload': {
 }
 
 // ---------------------------------------------------------------- Catégories
-case 'cats': json_out(['ok' => true, 'rows' => $all('SELECT c.*, (SELECT COUNT(*) FROM zm_products p WHERE p.cat=c.id) n FROM zm_categories c ORDER BY sort,name')]);
+case 'cats': {
+    $rows = $all('SELECT c.*, (SELECT COUNT(*) FROM zm_products p WHERE p.cat=c.id) n, (SELECT COALESCE(SUM(v.stock),0) FROM zm_variants v JOIN zm_products p ON p.id=v.product_id WHERE p.cat=c.id) stock FROM zm_categories c ORDER BY sort,name');
+    foreach ($rows as &$r) {
+        // image proposée d'office : première photo du premier produit de la catégorie
+        $im = $one('SELECT c.imgs FROM zm_colors c JOIN zm_products p ON p.id=c.product_id WHERE p.cat=? ORDER BY p.sort, c.sort, c.id LIMIT 1', [$r['id']]);
+        $r['auto'] = $im ? (jd($im['imgs'])[0] ?? '') : '';
+    }
+    json_out(['ok' => true, 'rows' => $rows]);
+}
 case 'cats_save': {
     $pdo->beginTransaction();
     $ids = [];
@@ -404,8 +426,9 @@ case 'cats_save': {
         $n = trim((string)($c['name'] ?? '')); if ($n === '') continue;
         $id = (string)($c['id'] ?? '') ?: (zm_slug($n) ?: 'cat' . $i);
         $ids[] = $id;
-        if ($one('SELECT id FROM zm_categories WHERE id=?', [$id])) $pdo->prepare('UPDATE zm_categories SET name=?, sort=?, active=? WHERE id=?')->execute([$n, $i, empty($c['active']) ? 0 : 1, $id]);
-        else $pdo->prepare('INSERT INTO zm_categories (id,name,sort,active) VALUES (?,?,?,?)')->execute([$id, $n, $i, empty($c['active']) ? 0 : 1]);
+        $im = (string)($c['img'] ?? ''); if (!preg_match('~^(uploads|assets)/[\w./-]+\.(jpe?g|png|webp)$~i', $im) || str_contains($im, '..')) $im = '';
+        if ($one('SELECT id FROM zm_categories WHERE id=?', [$id])) $pdo->prepare('UPDATE zm_categories SET name=?, sort=?, active=?, img=? WHERE id=?')->execute([$n, $i, empty($c['active']) ? 0 : 1, $im, $id]);
+        else $pdo->prepare('INSERT INTO zm_categories (id,name,sort,active,img) VALUES (?,?,?,?,?)')->execute([$id, $n, $i, empty($c['active']) ? 0 : 1, $im]);
     }
     if ($ids) { $in = implode(',', array_fill(0, count($ids), '?')); $pdo->prepare("DELETE FROM zm_categories WHERE id NOT IN ($in)")->execute($ids); }
     $pdo->commit();
@@ -507,14 +530,13 @@ case 'catalog_opts_save': {
 }
 case 'settings_get': {
     $s = settings();
-    unset($s['pixels'], $s['carrier'], $s['schema_v'], $s['yal_events'], $s['palette'], $s['size_presets']);
+    unset($s['pixels'], $s['carrier'], $s['schema_v'], $s['maquette'], $s['shop_pickup'], $s['yal_events'], $s['palette'], $s['size_presets']);
     json_out(['ok' => true, 'set' => $s]);
 }
 case 'settings_save': {
     $keys = ['shop_name', 'tel', 'whatsapp', 'email', 'notify_email', 'address', 'instagram', 'facebook', 'tiktok', 'maps', 'bm_info', 'order_prefix', 'confirm_msg'];
     foreach ($keys as $k) if (array_key_exists($k, $b)) set_setting($k, mb_substr(trim((string)$b[$k]), 0, 500));
     if (isset($b['pay_methods'])) set_setting('pay_methods', array_values(array_intersect((array)$b['pay_methods'], ['cod', 'bm'])) ?: ['cod']);
-    foreach (['shop_pickup', 'maquette'] as $k) if (array_key_exists($k, $b)) set_setting($k, !empty($b[$k]));
     foreach (['free_ship_from', 'low_stock'] as $k) if (array_key_exists($k, $b)) set_setting($k, max(0, (int)$b[$k]));
     zm_log($ME, 'Réglages modifiés');
     json_out(['ok' => true]);

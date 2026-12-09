@@ -12,8 +12,8 @@ try {
         'api' => 'zm-api/',
         'ship' => $ship,
         'set' => ['name' => $s['shop_name'], 'tel' => $s['tel'], 'wa' => preg_replace('/\D/', '', (string)$s['whatsapp']), 'addr' => $s['address'], 'ig' => $s['instagram'], 'fb' => $s['facebook'], 'tt' => $s['tiktok'], 'maps' => $s['maps'],
-            'pay' => array_values($s['pay_methods'] ?? ['cod']), 'bm' => $s['bm_info'] ?? '', 'pickup' => !empty($s['shop_pickup']), 'freeFrom' => (int)($s['free_ship_from'] ?? 0),
-            'maquette' => !empty($s['maquette']), 'confirm' => $s['confirm_msg'] ?? ''],
+            'pay' => array_values($s['pay_methods'] ?? ['cod']), 'bm' => $s['bm_info'] ?? '', 'freeFrom' => (int)($s['free_ship_from'] ?? 0),
+            'confirm' => $s['confirm_msg'] ?? ''],
         'px' => ['meta' => $px['meta_id'] ?? '', 'tiktok' => $px['tiktok_id'] ?? '', 'ga4' => $px['ga4_id'] ?? ''],
     ];
     echo 'window.ZM=' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ';';

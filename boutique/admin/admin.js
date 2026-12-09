@@ -47,7 +47,7 @@ function login() {
   app.innerHTML = '<div class="login"><form id="lf"><div class="logo">ZARINA</div><p>Espace d\'administration</p>' +
     '<label class="f"><span>Identifiant</span><input class="inp" name="user" autocomplete="username" required></label><br>' +
     '<label class="f"><span>Mot de passe</span><input class="inp" name="pass" type="password" autocomplete="current-password" required></label><br>' +
-    '<button class="btn ox" style="width:100%;justify-content:center;padding:12px">Se connecter</button></form></div>';
+    '<button class="btn ox" style="width:100%;justify-content:center;padding:12px">Se connecter</button><a class="wmk" href="https://webminds.dz" target="_blank" rel="noopener">Réalisé par Webminds</a></form></div>';
   $('#lf').onsubmit = function (e) {
     e.preventDefault();
     api('login', { user: this.user.value, pass: this.pass.value }).then(boot).catch(function () {});
@@ -60,7 +60,7 @@ function boot() {
 // ---------------------------------------------------------------- structure
 var NAV = [
   ['dash', 'Tableau de bord', 'dash', 1], ['orders', 'Commandes', 'orders', 0], ['customers', 'Clientes', 'users', 0],
-  ['sep', 'Boutique'], ['products', 'Produits', 'prod', 1], ['stock', 'Stock rapide', 'stock', 1], ['cats', 'Catégories & couleurs', 'cat', 1], ['promo', 'Codes promo', 'promo', 1],
+  ['sep', 'Boutique'], ['products', 'Produits', 'prod', 1], ['stock', 'Stock', 'stock', 1], ['cats', 'Catégories & couleurs', 'cat', 1], ['promo', 'Codes promo', 'promo', 1],
   ['sep', 'Ventes'], ['shipping', 'Livraison & transporteur', 'ship', 1], ['pixels', 'Pixels & publicité', 'px', 1],
   ['sep', 'Compte'], ['settings', 'Réglages', 'set', 0], ['team', 'Équipe & journal', 'team', 1]
 ];
@@ -70,8 +70,8 @@ function shell() {
     return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + ic(n[2]) + n[1] + (n[0] === 'orders' && ME.new ? '<span class="n">' + ME.new + '</span>' : '') + '</a>';
   }).join('');
   app.innerHTML = '<div class="shell"><aside class="side" id="side"><div class="logo">ZARINA<small>Back-office boutique</small></div><nav>' + nav + '</nav>' +
-    '<div class="bot">' + h(ME.name) + ' · ' + (ME.role === 'admin' ? 'Administratrice' : 'Confirmatrice') + '<br><a href="../" target="_blank">Voir le site ↗</a><a href="#" id="out">Déconnexion</a></div></aside>' +
-    '<main class="main"><div class="top"><button class="burger" id="bg">☰</button><h1 id="ttl"></h1><div id="tact" class="acts"></div></div>' + (ME.maquette ? '<div class="maq">Mode maquette activé : le site affiche un filigrane. Décochez-le dans Réglages à la mise en ligne définitive.</div>' : '') + '<div id="view"></div></main></div>';
+    '<div class="bot">' + h(ME.name) + ' · ' + (ME.role === 'admin' ? 'Administratrice' : 'Confirmatrice') + '<br><a href="../" target="_blank">Voir le site ↗</a><a href="#" id="out">Déconnexion</a><a class="wmk" href="https://webminds.dz" target="_blank" rel="noopener">Réalisé par Webminds</a></div></aside>' +
+    '<main class="main"><div class="top"><button class="burger" id="bg">☰</button><h1 id="ttl"></h1><div id="tact" class="acts"></div></div><div id="view"></div></main></div>';
   $('#out').onclick = function (e) { e.preventDefault(); api('logout', {}).then(login); };
   $('#bg').onclick = function () { $('#side').classList.toggle('open'); };
 }
@@ -320,31 +320,90 @@ function productEditor(id) {
   }
 }
 
-// ---------------------------------------------------------------- stock rapide
+// ---------------------------------------------------------------- stock
 VIEWS.stock = function (v) {
-  title('Stock rapide', '<button class="btn ox" id="ssave">Enregistrer le stock</button>');
-  api('products').then(function (j) {
-    return Promise.all(j.rows.map(function (p) { return api('product', null, 'id=' + encodeURIComponent(p.id)).then(function (r) { return r.product; }); }));
-  }).then(function (ps) {
-    v.innerHTML = '<p class="muted" style="margin-bottom:12px">Modifiez les quantités puis enregistrez. Le stock baisse tout seul à chaque commande et remonte si une commande est annulée ou retournée.</p><div class="tw"><table class="t"><tr><th>Produit</th><th>Couleur</th><th>Taille</th><th style="width:120px">Stock</th></tr>' + ps.map(function (p) {
-      return p.colors.map(function (c) { return c.sizes.map(function (s) { return '<tr><td>' + h(p.name) + '</td><td>' + h(c.name) + '</td><td>' + h(s.size) + '</td><td><input class="inp" type="number" min="0" data-ref="' + h(s.ref) + '" value="' + s.stock + '"></td></tr>'; }).join(''); }).join('');
-    }).join('') + '</table></div>';
-    $('#ssave').onclick = function () { api('stock_save', { rows: $$('[data-ref]', v).map(function (i) { return { ref: i.dataset.ref, stock: i.value }; }) }).then(function () { toast('Stock enregistré'); }); };
-  }).catch(function () {});
+  title('Stock');
+  var PS = [], LOW = 1, F = { q: '', st: 'all', cat: '' };
+  function tot(p) { return p.colors.reduce(function (a, c) { return a + c.sizes.reduce(function (x, s) { return x + (+s.stock || 0); }, 0); }, 0); }
+  function refs(p) { var r = []; p.colors.forEach(function (c) { c.sizes.forEach(function (s) { r.push(s); }); }); return r; }
+  function nOut(p) { return refs(p).filter(function (s) { return +s.stock === 0; }).length; }
+  function nLow(p) { return refs(p).filter(function (s) { return +s.stock > 0 && +s.stock <= LOW; }).length; }
+  function state(p) { var t = tot(p); return !t ? 'out' : nOut(p) ? 'part' : nLow(p) ? 'low' : 'ok'; }
+  function card(p) {
+    var t = tot(p), st = state(p), o = nOut(p), l = nLow(p);
+    var badge = st === 'out' ? '<span class="pill bad">Épuisé</span>' : st === 'part' ? '<span class="pill warn">' + o + ' taille' + (o > 1 ? 's' : '') + ' épuisée' + (o > 1 ? 's' : '') + '</span>' : st === 'low' ? '<span class="pill warn">' + l + ' taille' + (l > 1 ? 's' : '') + ' bientôt épuisée' + (l > 1 ? 's' : '') + '</span>' : '<span class="pill ok">Complet</span>';
+    return '<button class="scard st-' + st + '" data-id="' + h(p.id) + '"><span class="im">' + (/\.(jpe?g|png|webp)$/i.test(p.img) ? '<img loading="lazy" src="' + img(p.img) + '">' : '') + '</span><span class="bd2"><span class="cat">' + h(p.catn) + (p.active ? '' : ' · masqué') + '</span><b>' + h(p.name) + '</b><span class="cols">' + p.colors.map(function (c) { var ct = c.sizes.reduce(function (a, s) { return a + (+s.stock || 0); }, 0); return '<span class="cdot' + (ct ? '' : ' z') + '" title="' + h(c.name) + '"><i style="background:' + h(c.hex || '#ccc') + '"></i>' + ct + '</span>'; }).join('') + '</span><span class="ft"><span class="q"><b>' + t + '</b> pièce' + (t > 1 ? 's' : '') + '</span>' + badge + '</span></span></button>';
+  }
+  function draw() {
+    var all = PS.length, out = PS.filter(function (p) { return state(p) === 'out'; }).length, att = PS.filter(function (p) { var s = state(p); return s === 'part' || s === 'low'; }).length;
+    var pieces = PS.reduce(function (a, p) { return a + tot(p); }, 0), cats = {}; PS.forEach(function (p) { if (p.catn) cats[p.cat] = p.catn; });
+    var list = PS.filter(function (p) { var s = state(p); return (!F.q || (p.name + ' ' + p.colors.map(function (c) { return c.name; }).join(' ')).toLowerCase().indexOf(F.q) > -1) && (!F.cat || p.cat === F.cat) && (F.st === 'all' || (F.st === 'out' && s === 'out') || (F.st === 'att' && (s === 'part' || s === 'low'))); });
+    v.innerHTML = '<div class="kpis"><div class="card kpi"><small>Pièces en stock</small><b>' + pieces + '</b><span>sur ' + all + ' produits</span></div><div class="card kpi"><small>À réapprovisionner</small><b>' + att + '</b><span>produits avec une taille épuisée ou presque</span></div><div class="card kpi"><small>Produits épuisés</small><b>' + out + '</b><span>plus aucune pièce disponible</span></div></div>' +
+      '<div class="sbar"><input class="inp" id="sq" type="search" placeholder="Rechercher un produit ou une couleur…" value="' + h(F.q) + '"><select class="inp" id="sc"><option value="">Toutes les catégories</option>' + opts(cats, F.cat) + '</select><div class="tabs" id="sf" style="margin:0"><button data-s="all"' + (F.st === 'all' ? ' class="on"' : '') + '>Tous<b>' + all + '</b></button><button data-s="att"' + (F.st === 'att' ? ' class="on"' : '') + '>À réapprovisionner<b>' + att + '</b></button><button data-s="out"' + (F.st === 'out' ? ' class="on"' : '') + '>Épuisés<b>' + out + '</b></button></div></div>' +
+      (list.length ? '<div class="sgrid">' + list.map(card).join('') + '</div>' : '<div class="empty">Aucun produit ne correspond.</div>') +
+      '<p class="small muted" style="margin-top:14px">Cliquez sur un produit pour modifier toutes ses tailles d\'un coup. Le stock baisse tout seul à chaque commande et remonte si une commande est annulée ou retournée.</p>';
+    var q = $('#sq'); q.oninput = function () { F.q = q.value.trim().toLowerCase(); var pos = q.selectionStart; draw(); var n = $('#sq'); n.focus(); n.setSelectionRange(pos, pos); };
+    $('#sc').onchange = function () { F.cat = this.value; draw(); };
+    $$('#sf button').forEach(function (b) { b.onclick = function () { F.st = b.dataset.s; draw(); }; });
+    $$('.scard', v).forEach(function (c) { c.onclick = function () { edit(PS.filter(function (p) { return p.id === c.dataset.id; })[0]); }; });
+  }
+  function edit(p) {
+    var ov = document.createElement('div'); ov.className = 'ov mid'; document.body.appendChild(ov);
+    var W = {}; refs(p).forEach(function (s) { W[s.ref] = +s.stock || 0; });
+    function cls(n) { return n === 0 ? ' z' : n <= LOW ? ' l' : ''; }
+    function changed() { return refs(p).filter(function (s) { return W[s.ref] !== (+s.stock || 0); }); }
+    ov.innerHTML = '<div class="modal"><div class="mh">' + (/\.(jpe?g|png|webp)$/i.test(p.img) ? '<img src="' + img(p.img) + '">' : '') + '<div><small>' + h(p.catn) + '</small><h2>' + h(p.name) + '</h2><span class="muted small" id="mtot"></span></div><button class="x" id="mx">×</button></div>' +
+      '<div class="mb">' + p.colors.map(function (c, ci) {
+        return '<div class="scol" data-ci="' + ci + '"><div class="sch"><span class="cprev" style="background:' + h(c.hex || '#ccc') + '"></span><b>' + h(c.name || 'Couleur ' + (ci + 1)) + '</b><span class="muted small ctot"></span><span class="chips" style="margin-left:auto"><button data-all="p">+1 partout</button><button data-all="0">Tout à 0</button></span></div><div class="stiles">' + c.sizes.map(function (s) {
+          return '<div class="stile' + cls(W[s.ref]) + '" data-ref="' + h(s.ref) + '"><span class="sz">' + h(s.size) + '</span><div class="step"><button data-d="-1" aria-label="Retirer une pièce">−</button><input type="number" min="0" inputmode="numeric" value="' + W[s.ref] + '"><button data-d="1" aria-label="Ajouter une pièce">+</button></div><span class="lab"></span></div>';
+        }).join('') + '</div></div>';
+      }).join('') + '</div><div class="mf"><span class="muted small" id="mch"></span><button class="btn ghost" id="mcancel">Annuler</button><button class="btn ox" id="msave">Enregistrer</button></div></div>';
+    function sync() {
+      var t = 0;
+      $$('.scol', ov).forEach(function (b) { var ct = 0; $$('.stile', b).forEach(function (tl) { var n = W[tl.dataset.ref]; ct += n; tl.className = 'stile' + cls(n); $('.lab', tl).textContent = n === 0 ? 'Épuisé' : n <= LOW ? 'Bientôt épuisé' : 'En stock'; var i = $('input', tl); if (document.activeElement !== i) i.value = n; }); t += ct; $('.ctot', b).textContent = ct + ' pièce' + (ct > 1 ? 's' : ''); });
+      $('#mtot', ov).textContent = t + ' pièce' + (t > 1 ? 's' : '') + ' au total'; var n = changed().length; $('#mch', ov).textContent = n ? n + ' modification' + (n > 1 ? 's' : '') + ' non enregistrée' + (n > 1 ? 's' : '') : ''; $('#msave', ov).disabled = !n;
+    }
+    $$('.stile', ov).forEach(function (tl) { var ref = tl.dataset.ref, i = $('input', tl);
+      $$('button', tl).forEach(function (b) { b.onclick = function () { W[ref] = Math.max(0, W[ref] + (+b.dataset.d)); sync(); }; });
+      i.oninput = function () { W[ref] = Math.max(0, parseInt(i.value, 10) || 0); sync(); }; i.onfocus = function () { i.select(); }; i.onblur = sync; });
+    $$('[data-all]', ov).forEach(function (b) { b.onclick = function () { $$('.stile', b.closest('.scol')).forEach(function (tl) { W[tl.dataset.ref] = b.dataset.all === 'p' ? W[tl.dataset.ref] + 1 : 0; }); sync(); }; });
+    function close(force) { if (!force && changed().length && !confirm('Fermer sans enregistrer les modifications ?')) return; ov.remove(); }
+    $('#mx', ov).onclick = $('#mcancel', ov).onclick = function () { close(); };
+    ov.onclick = function (e) { if (e.target === ov) close(); };
+    $('#msave', ov).onclick = function () { var ch = changed(); api('stock_save', { rows: ch.map(function (s) { return { ref: s.ref, stock: W[s.ref] }; }), name: p.name }).then(function () { ch.forEach(function (s) { s.stock = W[s.ref]; }); toast('Stock de « ' + p.name + ' » enregistré'); close(true); draw(); }).catch(function () {}); };
+    sync();
+  }
+  api('stock_overview').then(function (j) { PS = j.rows.filter(function (p) { return p.colors.length; }); LOW = j.low; draw(); }).catch(function () {});
 };
 
 // ---------------------------------------------------------------- catégories
 VIEWS.cats = function (v) {
-  title('Catégories, couleurs & tailles', '<button class="btn ox" id="csave">Enregistrer les catégories</button>');
+  title('Catégories & couleurs', '<button class="btn ox" id="csave">Enregistrer les catégories</button>');
   api('cats').then(function (j) {
-    var rows = j.rows;
+    var rows = j.rows, dirty = false;
     function draw() {
-      v.innerHTML = '<h2 class="bd" style="font-size:22px;margin-bottom:10px">Catégories</h2><div class="tw"><table class="t"><tr><th>Nom</th><th>Produits</th><th>Visible</th><th></th></tr>' + rows.map(function (c, i) { return '<tr data-i="' + i + '"><td><input class="inp cn" value="' + h(c.name) + '"></td><td>' + (c.n || 0) + '</td><td><input type="checkbox" class="ca"' + (+c.active ? ' checked' : '') + '></td><td class="acts">' + (i ? '<button class="btn ghost sm up">↑</button>' : '') + (+c.n ? '' : '<button class="btn red sm del">Supprimer</button>') + '</td></tr>'; }).join('') + '</table></div><button class="btn ghost" id="cadd" style="margin-top:12px">+ Ajouter une catégorie</button><div id="opts"></div>';
+      v.innerHTML = '<p class="muted" style="margin-bottom:14px">Chaque catégorie apparaît sur le site avec son image, dans cet ordre. Faites glisser une carte pour changer l\'ordre.</p><div class="cgrid">' + rows.map(function (c, i) {
+        var im = c.img || c.auto;
+        return '<div class="ccard' + (+c.active ? '' : ' off') + '" data-i="' + i + '" draggable="true"><div class="cim">' + (im ? '<img src="' + img(im) + '" draggable="false">' : '<span class="noim">Pas encore d\'image</span>') + '<span class="cno">' + (i + 1) + '</span>' + (c.img ? '' : im ? '<span class="cauto">Image automatique</span>' : '') + '<div class="cact"><label class="btn sm">' + (c.img ? 'Changer l\'image' : 'Choisir une image') + '<input type="file" accept="image/*" hidden class="cup"></label>' + (c.img ? '<button class="btn sm cauto-b">Automatique</button>' : '') + '</div></div>' +
+          '<div class="cbd"><input class="inp cn" value="' + h(c.name) + '" placeholder="Nom de la catégorie"><div class="cmeta"><span>' + (+c.n || 0) + ' produit' + (+c.n > 1 ? 's' : '') + (c.id ? ' · ' + (+c.stock || 0) + ' pièces' : '') + '</span><label class="sw2"><input type="checkbox" class="ca"' + (+c.active ? ' checked' : '') + '><i></i>' + (+c.active ? 'Visible' : 'Masquée') + '</label></div><div class="cmeta"><span class="acts" style="gap:4px"><button class="btn ghost sm mv" data-d="-1"' + (i ? '' : ' disabled') + ' title="Avancer">←</button><button class="btn ghost sm mv" data-d="1"' + (i < rows.length - 1 ? '' : ' disabled') + ' title="Reculer">→</button></span>' + (+c.n ? '<span class="small muted">Contient des produits</span>' : '<button class="btn red sm del">Supprimer</button>') + '</div></div></div>';
+      }).join('') + '<button class="ccard cnew" id="cadd"><span>+</span>Nouvelle catégorie</button></div><div id="opts"></div>';
       drawOpts();
-      $('#cadd').onclick = function () { read(); rows.push({ id: '', name: '', active: 1, n: 0 }); draw(); };
-      $$('tr[data-i]', v).forEach(function (tr) { var i = +tr.dataset.i; if ($('.up', tr)) $('.up', tr).onclick = function () { read(); rows.splice(i - 1, 0, rows.splice(i, 1)[0]); draw(); }; if ($('.del', tr)) $('.del', tr).onclick = function () { read(); rows.splice(i, 1); draw(); }; });
+      $('#cadd').onclick = function () { read(); rows.push({ id: '', name: '', active: 1, n: 0, img: '', auto: '' }); dirty = true; draw(); var n = $$('.ccard .cn', v).pop(); if (n) n.focus(); };
+      $$('.ccard[data-i]', v).forEach(function (cd) {
+        var i = +cd.dataset.i, c = rows[i];
+        $$('.mv', cd).forEach(function (b) { b.onclick = function () { read(); var to = i + (+b.dataset.d); rows.splice(to, 0, rows.splice(i, 1)[0]); dirty = true; draw(); }; });
+        if ($('.del', cd)) $('.del', cd).onclick = function () { read(); rows.splice(i, 1); dirty = true; draw(); };
+        $('.ca', cd).onchange = function () { read(); dirty = true; draw(); };
+        $('.cn', cd).oninput = function () { dirty = true; };
+        $('.cup', cd).onchange = function () { var f = this.files[0]; if (!f) return; read(); toast('Envoi de l\'image…'); upload(f).then(function (r) { c.img = r.url; dirty = true; toast('Image ajoutée, pensez à enregistrer'); draw(); }).catch(function () {}); };
+        if ($('.cauto-b', cd)) $('.cauto-b', cd).onclick = function () { read(); c.img = ''; dirty = true; draw(); };
+        cd.ondragstart = function (e) { if (e.target.closest && e.target.closest('input')) { e.preventDefault(); return; } e.dataTransfer.setData('text/plain', i); cd.classList.add('drag'); };
+        cd.ondragend = function () { cd.classList.remove('drag'); };
+        cd.ondragover = function (e) { e.preventDefault(); cd.classList.add('over'); }; cd.ondragleave = function () { cd.classList.remove('over'); };
+        cd.ondrop = function (e) { e.preventDefault(); var from = +e.dataTransfer.getData('text/plain'); if (isNaN(from) || from === i) return; read(); rows.splice(i, 0, rows.splice(from, 1)[0]); dirty = true; draw(); };
+      });
     }
-    function read() { $$('tr[data-i]', v).forEach(function (tr) { var c = rows[+tr.dataset.i]; c.name = $('.cn', tr).value; c.active = $('.ca', tr).checked ? 1 : 0; }); }
+    function read() { $$('.ccard[data-i]', v).forEach(function (cd) { var c = rows[+cd.dataset.i]; c.name = $('.cn', cd).value; c.active = $('.ca', cd).checked ? 1 : 0; }); }
     function drawOpts() {
       loadOpts().then(function () {
         var o = $('#opts', v); if (!o) return;
@@ -356,7 +415,7 @@ VIEWS.cats = function (v) {
       }).catch(function () {});
     }
     draw();
-    $('#csave').onclick = function () { read(); api('cats_save', { rows: rows }).then(function () { toast('Catégories enregistrées'); VIEWS.cats(v); }); };
+    $('#csave').onclick = function () { read(); if (rows.some(function (c) { return !c.name.trim() && +c.n; })) return toast('Une catégorie avec des produits n\'a pas de nom', 1); api('cats_save', { rows: rows }).then(function () { CATS = []; toast('Catégories enregistrées'); VIEWS.cats(v); }).catch(function () {}); };
   }).catch(function () {});
 };
 
@@ -397,7 +456,7 @@ VIEWS.shipping = function (v) {
       '<label class="f"><span>Wilaya de départ des colis</span><select class="inp" id="cfrom">' + rows.map(function (w) { return '<option value="' + w.code + '"' + (+w.code === +c.from_wilaya ? ' selected' : '') + '>' + w.code + ' · ' + h(w.name) + '</option>'; }).join('') + '</select></label></div>' +
       '<div class="acts" style="margin-top:14px"><button class="btn ox" id="csv">Enregistrer</button><button class="btn ghost" id="ctest">Tester la connexion</button><button class="btn ghost" id="crates">Importer ses tarifs</button></div></div>' +
       '<div class="card help" id="chelp"></div></div>' +
-      '<div class="card" style="margin-top:16px"><h2>Options</h2><div class="acts" style="gap:18px"><label class="chk"><input type="checkbox" id="spk"' + (set.shop_pickup ? ' checked' : '') + '> Retrait gratuit en boutique (Dely Brahim)</label><label class="chk">Livraison offerte dès <input class="inp" id="sfree" type="number" style="width:120px" value="' + (set.free_ship_from || 0) + '"> DA <span class="muted small">(0 = jamais)</span></label><button class="btn sm" id="sopt">Enregistrer</button></div></div>' +
+      '<div class="card" style="margin-top:16px"><h2>Options</h2><div class="acts" style="gap:18px"><label class="chk">Livraison offerte dès <input class="inp" id="sfree" type="number" style="width:120px" value="' + (set.free_ship_from || 0) + '"> DA <span class="muted small">(0 = jamais)</span></label><button class="btn sm" id="sopt">Enregistrer</button></div></div>' +
       '<div class="card" style="margin-top:16px"><h2>Tarifs par wilaya</h2><div class="bar"><span class="muted small">Remplir toutes les wilayas :</span><input class="inp" id="fh" type="number" placeholder="Domicile" style="max-width:120px"><input class="inp" id="fd" type="number" placeholder="Bureau" style="max-width:120px"><button class="btn ghost sm" id="fill">Appliquer à toutes</button><button class="btn ox sm" id="wsave" style="margin-left:auto">Enregistrer les tarifs</button></div>' +
       '<div class="tw"><table class="t"><tr><th>Wilaya</th><th>Active</th><th>Domicile (DA)</th><th>Bureau / stop desk (DA)</th><th>Délai</th></tr>' + rows.map(function (w) { return '<tr data-c="' + w.code + '"><td>' + w.code + ' · ' + h(w.name) + '</td><td><input type="checkbox" class="wa"' + (+w.active ? ' checked' : '') + '></td><td><input class="inp wh" type="number" value="' + (w.home_price == null ? '' : w.home_price) + '" placeholder="non livré"></td><td><input class="inp wd" type="number" value="' + (w.desk_price == null ? '' : w.desk_price) + '" placeholder="non proposé"></td><td><input class="inp wl" value="' + h(w.delay || '') + '"></td></tr>'; }).join('') + '</table></div></div>';
     var HELP = {
@@ -426,7 +485,7 @@ VIEWS.shipping = function (v) {
         if (confirm(n + ' wilayas reçues du transporteur. Remplacer vos tarifs par les siens ?')) return api('carrier_rates', { apply: 1 }).then(function () { toast('Tarifs importés'); VIEWS.shipping(v); });
       }).catch(function () {}).then(function () { b.disabled = false; b.textContent = 'Importer ses tarifs'; });
     };
-    $('#sopt').onclick = function () { api('settings_save', { shop_pickup: $('#spk').checked, free_ship_from: $('#sfree').value }).then(function () { toast('Options enregistrées'); }); };
+    $('#sopt').onclick = function () { api('settings_save', { free_ship_from: $('#sfree').value }).then(function () { toast('Options enregistrées'); }); };
     $('#fill').onclick = function () { var hh = $('#fh').value, dd = $('#fd').value; $$('tr[data-c]', v).forEach(function (tr) { if (hh !== '') $('.wh', tr).value = hh; if (dd !== '') $('.wd', tr).value = dd; }); };
     $('#wsave').onclick = function () { api('shipping_save', { rows: $$('tr[data-c]', v).map(function (tr) { return { code: tr.dataset.c, active: $('.wa', tr).checked, home_price: $('.wh', tr).value, desk_price: $('.wd', tr).value, delay: $('.wl', tr).value }; }) }).then(function () { toast('Tarifs enregistrés'); }); };
   }).catch(function () {});
@@ -463,17 +522,17 @@ VIEWS.settings = function (v) {
   if (ME.role !== 'admin') { v.innerHTML = pw; bindPw(); return; }
   api('settings_get').then(function (j) {
     var s = j.set, F = function (k, l, ph, full) { return '<label class="f' + (full ? ' full' : '') + '"><span>' + l + '</span><input class="inp" data-k="' + k + '" value="' + h(s[k] || '') + '" placeholder="' + h(ph || '') + '"></label>'; };
-    v.innerHTML = '<div class="grid g2"><div class="card"><h2>Boutique</h2><div class="fg">' + F('shop_name', 'Nom') + F('tel', 'Téléphone affiché') + F('whatsapp', 'WhatsApp (format 213…)', '213660390521') + F('email', 'E-mail affiché') + F('address', 'Adresse', '', 1) + F('maps', 'Lien Google Maps', '', 1) + '</div></div>' +
+    v.innerHTML = '<div class="grid g2"><div class="card"><h2>Boutique</h2><div class="fg">' + F('shop_name', 'Nom') + F('tel', 'Téléphone affiché') + F('whatsapp', 'WhatsApp (format 213…)', '213660390521') + F('email', 'E-mail affiché') + '</div></div>' +
       '<div class="card"><h2>Réseaux & notifications</h2><div class="fg">' + F('instagram', 'Instagram', '', 1) + F('facebook', 'Facebook', '', 1) + F('tiktok', 'TikTok', '', 1) + F('notify_email', 'E-mail(s) qui reçoivent les commandes', 'vous@exemple.com, associe@exemple.com', 1) + '</div></div></div>' +
       '<div class="grid g2" style="margin-top:16px"><div class="card"><h2>Paiement & commandes</h2><label class="chk"><input type="checkbox" data-pay="cod"' + ((s.pay_methods || []).indexOf('cod') > -1 ? ' checked' : '') + '> Paiement à la livraison</label><br><br><label class="chk"><input type="checkbox" data-pay="bm"' + ((s.pay_methods || []).indexOf('bm') > -1 ? ' checked' : '') + '> BaridiMob / CCP (paiement avant envoi)</label><br><br><div class="fg">' +
       '<label class="f full"><span>Instructions BaridiMob / CCP affichées à la cliente</span><textarea class="inp" data-k="bm_info">' + h(s.bm_info || '') + '</textarea></label>' + F('order_prefix', 'Préfixe des n° de commande', 'ZM') + '<label class="f"><span>Alerte stock bas à partir de</span><input class="inp" type="number" data-n="low_stock" value="' + (s.low_stock || 1) + '"></label>' +
       '<label class="f full"><span>Message après commande</span><textarea class="inp" data-k="confirm_msg">' + h(s.confirm_msg || '') + '</textarea></label></div></div>' +
-      '<div class="card"><h2>Mise en ligne</h2><label class="chk"><input type="checkbox" id="smq"' + (s.maquette ? ' checked' : '') + '> Mode maquette (filigrane « Maquette Webminds » sur le site)</label><p class="small muted" style="margin-top:8px">À décocher quand la boutique est définitivement en ligne.</p></div></div>' + pw +
+      '</div>' + pw +
       '<div class="acts" style="margin-top:18px"><button class="btn ox" id="ssv">Enregistrer les réglages</button></div>';
     $('#ssv').onclick = function () {
-      var d = { maquette: $('#smq').checked, pay_methods: $$('[data-pay]', v).filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.pay; }) };
+      var d = { pay_methods: $$('[data-pay]', v).filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.pay; }) };
       $$('[data-k]', v).forEach(function (el) { d[el.dataset.k] = el.value; }); $$('[data-n]', v).forEach(function (el) { d[el.dataset.n] = el.value; });
-      api('settings_save', d).then(function () { toast('Réglages enregistrés'); ME.maquette = d.maquette; }); };
+      api('settings_save', d).then(function () { toast('Réglages enregistrés'); }); };
     bindPw();
   }).catch(function () {});
   function bindPw() { $('#wsv').onclick = function () { api('password', { old: $('#w1').value, new: $('#w2').value }).then(function () { toast('Mot de passe changé'); $('#w1').value = $('#w2').value = ''; }); }; }

@@ -29,6 +29,7 @@ function db(): PDO {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     zm_install($pdo);
+    try { $pdo->query('SELECT img FROM zm_categories LIMIT 1'); } catch (Throwable $e) { $pdo->exec('ALTER TABLE zm_categories ADD COLUMN img VARCHAR(255)'); }
     return $pdo;
 }
 
@@ -40,7 +41,7 @@ function zm_install(PDO $pdo): void {
     $sql = [
         "CREATE TABLE zm_settings (k VARCHAR(64) PRIMARY KEY, v $t)$e",
         "CREATE TABLE zm_users (id $ai, username VARCHAR(64) UNIQUE, name VARCHAR(100), role VARCHAR(20), pass VARCHAR(255), active INT DEFAULT 1, created INT, last_login INT)$e",
-        "CREATE TABLE zm_categories (id VARCHAR(40) PRIMARY KEY, name VARCHAR(120), sort INT DEFAULT 0, active INT DEFAULT 1)$e",
+        "CREATE TABLE zm_categories (id VARCHAR(40) PRIMARY KEY, name VARCHAR(120), sort INT DEFAULT 0, active INT DEFAULT 1, img VARCHAR(255))$e",
         "CREATE TABLE zm_products (id VARCHAR(60) PRIMARY KEY, cat VARCHAR(40), name VARCHAR(190), descr $t, price INT, old_price INT NULL, video VARCHAR(255), badge VARCHAR(60), gt INT DEFAULT 0, active INT DEFAULT 1, sort INT DEFAULT 0, created INT)$e",
         "CREATE TABLE zm_colors (id $ai, product_id VARCHAR(60), name VARCHAR(60), hex VARCHAR(10), imgs $t, sort INT DEFAULT 0)$e",
         "CREATE TABLE zm_variants (id $ai, product_id VARCHAR(60), color_id INT, size VARCHAR(20), ref VARCHAR(80) UNIQUE, stock INT DEFAULT 0, price INT NULL, sort INT DEFAULT 0)$e",
@@ -128,7 +129,7 @@ function client_ip(): string { return substr((string)($_SERVER['REMOTE_ADDR'] ??
 /** Catalogue pour le site (format lu par assets/shop.js) */
 function catalog(): array {
     $pdo = db();
-    $cats = $pdo->query('SELECT id,name FROM zm_categories WHERE active=1 ORDER BY sort,name')->fetchAll();
+    $cats = $pdo->query('SELECT id,name,img FROM zm_categories WHERE active=1 ORDER BY sort,name')->fetchAll();
     $cols = [];
     foreach ($pdo->query('SELECT * FROM zm_colors ORDER BY sort,id') as $c) $cols[$c['product_id']][$c['id']] = ['n' => $c['name'], 'hex' => $c['hex'], 'imgs' => jd($c['imgs']), 'sizes' => []];
     foreach ($pdo->query('SELECT * FROM zm_variants ORDER BY sort,id') as $v) {
@@ -159,7 +160,7 @@ function shipping_table(bool $all = false): array {
 }
 function ship_price(int $w, string $mode): ?int {
     $s = settings();
-    if ($mode === 'shop') return !empty($s['shop_pickup']) ? 0 : null;
+    if ($mode === 'shop') return null; // retrait en boutique supprimé : livraison uniquement
     $t = shipping_table();
     if (!isset($t[$w])) return null;
     return $mode === 'desk' ? $t[$w]['desk'] : ($mode === 'home' ? $t[$w]['home'] : null);

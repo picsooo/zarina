@@ -6,7 +6,6 @@ var d = document, $ = function (s, r) { return (r || d).querySelector(s); }, $$ 
 if (!Z || !Z.products) { var g = $('#pgrid'); if (g) g.innerHTML = '<p style="font:italic 22px \'Bodoni Moda\'">La boutique se met à jour, revenez dans un instant.</p>'; return; }
 var S = Z.set, P = Z.products, API = Z.api || 'zm-api/';
 var CN = {}; Z.cats.forEach(function (c) { CN[c.id] = c.name; });
-if (S.maquette) d.body.classList.add('maq');
 function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function da(n) { return (Math.round(+n || 0)).toLocaleString('fr-FR').replace(/ | /g, ' ') + ' DA'; }
 function wa(t) { return 'https://wa.me/' + S.wa + '?text=' + encodeURIComponent('Bonjour Zarina, ' + t); }
@@ -76,7 +75,13 @@ function hs() { if (innerWidth <= 980) return; var r = lb.getBoundingClientRect(
 addEventListener('scroll', hs, { passive: true }); hs();
 
 // sommaire
-$$('[data-n]').forEach(function (e) { var n = P.filter(function (p) { return p.c === e.dataset.n; }).length; e.textContent = n + ' pièce' + (n > 1 ? 's' : ''); if (!n) e.closest('.row').style.display = 'none'; });
+// (catégories, images et ordre viennent de l'admin)
+var RN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'], rw = $('.som .rows');
+if (rw) {
+  var live = Z.cats.filter(function (c) { return P.some(function (p) { return p.c === c.id; }); }), gtr = $('.row[data-f="gt"]', rw), hasGt = P.some(function (p) { return p.gt; });
+  rw.innerHTML = live.map(function (c, i) { var n = P.filter(function (p) { return p.c === c.id; }).length; return '<div class="row" data-f="' + h(c.id) + '"' + (c.img ? ' data-ci="' + h(c.img) + '"' : '') + '><span class="no">' + (RN[i] || i + 1) + '.</span><h3>' + h(c.name) + '</h3><span class="ct">' + n + ' pièce' + (n > 1 ? 's' : '') + '</span><span class="ar">→</span></div>'; }).join('');
+  if (gtr && hasGt) { $('.no', gtr).textContent = (RN[live.length] || live.length + 1) + '.'; rw.appendChild(gtr); }
+}
 
 // collection
 var flt = $('#flt'), pg = $('#pgrid');
@@ -93,7 +98,7 @@ flt.onclick = function (e) { var b = e.target.closest('button'); if (b) setF(b.d
 var fl = $('#float'), fi = $('#fimg');
 $$('.row').forEach(function (r) {
   var p = P.filter(function (x) { return r.dataset.f === 'gt' ? x.gt : x.c === r.dataset.f; })[0];
-  r.onmouseenter = function () { if (p && poster(p)) { fi.src = poster(p); fl.classList.add('on'); } }; r.onmouseleave = function () { fl.classList.remove('on'); };
+  var ci = r.dataset.ci || (p && poster(p)); r.onmouseenter = function () { if (ci) { fi.src = ci; fl.classList.add('on'); } }; r.onmouseleave = function () { fl.classList.remove('on'); };
   r.onclick = function () { var f = r.dataset.f; fl.classList.remove('on'); if (f === 'gt') { $('#tailles').scrollIntoView({ behavior: 'smooth' }); return; } setF(f); $('#shop').scrollIntoView({ behavior: 'smooth' }); };
 });
 
@@ -190,7 +195,7 @@ function drawForm() {
     '<label id="lcom">Commune<input name="commune" list="coms" autocomplete="off" value="' + h(F.commune || '') + '"><datalist id="coms"></datalist></label>' +
     '<label id="ladr">Adresse<input name="addr" autocomplete="street-address" placeholder="Rue, cité, bâtiment…" value="' + h(F.addr || '') + '"></label>' +
     '<details class="more"><summary>Code promo · note · 2e numéro</summary><div class="cp"><input id="cpi" placeholder="Code promo" value="' + h(CO.coupon ? CO.coupon.code : '') + '"><button type="button" id="cpb">Appliquer</button></div><p id="cpm" class="msg"></p>' +
-    '<label>Deuxième téléphone (facultatif)<input name="tel2" type="tel" value="' + h(F.tel2 || '') + '"></label><label>Note pour la boutique<textarea name="note" rows="2"></textarea></label></details>' +
+    '<label>Deuxième téléphone (facultatif)<input name="tel2" type="tel" value="' + h(F.tel2 || '') + '"></label><label>Note pour Zarina<textarea name="note" rows="2"></textarea></label></details>' +
     '<input name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">' +
     (S.pay.length > 1 ? '<div class="pay"><label class="rd"><input type="radio" name="pay" value="cod" checked> Paiement à la livraison</label><label class="rd"><input type="radio" name="pay" value="bm"> BaridiMob / CCP</label><p class="msg" id="bmi" hidden>' + h(S.bm) + '</p></div>' : '') +
     '<div class="sum" id="sum"></div><p class="msg err" id="err"></p><button class="btn full" id="send">Valider la commande <i>→</i></button><p class="note">Nous vous appelons pour confirmer avant l\'envoi.</p></form>';
@@ -199,16 +204,15 @@ function drawForm() {
   function modes() {
     var w = Z.ship[f.wilaya.value], hm = '';
     if (w) { if (w[1] != null) hm += '<label class="rd"><input type="radio" name="mode" value="home"> À domicile <b>' + da(w[1]) + '</b>' + (w[3] ? '<small>' + h(w[3]) + '</small>' : '') + '</label>'; if (w[2] != null) hm += '<label class="rd"><input type="radio" name="mode" value="desk"> Au bureau du livreur <b>' + da(w[2]) + '</b></label>'; }
-    if (S.pickup) hm += '<label class="rd"><input type="radio" name="mode" value="shop"> Retrait en boutique (Dely Brahim) <b>Gratuit</b></label>';
     $('#modes').innerHTML = hm || '<p class="msg">Choisissez votre wilaya pour voir les frais de livraison.</p>';
     var r = f.querySelector('input[name=mode][value="' + CO.mode + '"]') || f.querySelector('input[name=mode]'); if (r && f.wilaya.value) { r.checked = true; CO.mode = r.value; } else CO.mode = '';
     $$('input[name=mode]', f).forEach(function (x) { x.onchange = function () { CO.mode = x.value; vis(); sum(); }; });
     vis(); sum();
   }
-  function vis() { $('#lcom').style.display = CO.mode === 'shop' ? 'none' : ''; $('#ladr').style.display = CO.mode === 'home' ? '' : 'none'; }
+  function vis() { $('#ladr').style.display = CO.mode === 'home' ? '' : 'none'; }
   function coms() { var w = f.wilaya.value; $('#coms').innerHTML = ''; if (!w) return; fetch(API + 'communes.php?w=' + w).then(function (r) { return r.json(); }).then(function (j) { $('#coms').innerHTML = (j.communes || []).map(function (c) { return '<option value="' + h(c) + '">'; }).join(''); }).catch(function () {}); }
-  function ship() { var w = Z.ship[f.wilaya.value]; if (!CO.mode || CO.mode === 'shop' || !w) return 0; if (CO.coupon && CO.coupon.free_ship) return 0; if (S.freeFrom && sub() >= S.freeFrom) return 0; return +(CO.mode === 'home' ? w[1] : w[2]) || 0; }
-  function sum() { var s = sub(), dsc = CO.coupon ? CO.coupon.discount : 0, sh = ship(); $('#sum').innerHTML = '<div><span>Articles (' + CART.reduce(function (a, i) { return a + i.q; }, 0) + ')</span><b>' + da(s) + '</b></div>' + (dsc ? '<div><span>Remise ' + h(CO.coupon.code) + '</span><b>−' + da(dsc) + '</b></div>' : '') + '<div><span>Livraison</span><b>' + (CO.mode ? (sh ? da(sh) : 'Offerte') : '—') + '</b></div><div class="t"><span>Total</span><b>' + da(Math.max(0, s - dsc) + sh) + '</b></div>' + (S.freeFrom && s < S.freeFrom && CO.mode && CO.mode !== 'shop' ? '<p class="note">Livraison offerte dès ' + da(S.freeFrom) + '</p>' : ''); }
+  function ship() { var w = Z.ship[f.wilaya.value]; if (!CO.mode || !w) return 0; if (CO.coupon && CO.coupon.free_ship) return 0; if (S.freeFrom && sub() >= S.freeFrom) return 0; return +(CO.mode === 'home' ? w[1] : w[2]) || 0; }
+  function sum() { var s = sub(), dsc = CO.coupon ? CO.coupon.discount : 0, sh = ship(); $('#sum').innerHTML = '<div><span>Articles (' + CART.reduce(function (a, i) { return a + i.q; }, 0) + ')</span><b>' + da(s) + '</b></div>' + (dsc ? '<div><span>Remise ' + h(CO.coupon.code) + '</span><b>−' + da(dsc) + '</b></div>' : '') + '<div><span>Livraison</span><b>' + (CO.mode ? (sh ? da(sh) : 'Offerte') : '—') + '</b></div><div class="t"><span>Total</span><b>' + da(Math.max(0, s - dsc) + sh) + '</b></div>' + (S.freeFrom && s < S.freeFrom && CO.mode ? '<p class="note">Livraison offerte dès ' + da(S.freeFrom) + '</p>' : ''); }
   f.wilaya.onchange = function () { CO.mode = ''; modes(); coms(); };
   $$('input[name=pay]', f).forEach(function (x) { x.onchange = function () { $('#bmi').hidden = x.value !== 'bm' || !x.checked; }; });
   $('#cpb').onclick = function () {
@@ -220,7 +224,7 @@ function drawForm() {
   f.onsubmit = function (e) {
     e.preventDefault();
     var fd = { name: f.name.value.trim(), tel: f.tel.value.replace(/\D/g, '').replace(/^213/, '0'), tel2: f.tel2.value, wilaya: f.wilaya.value, commune: f.commune.value.trim(), addr: f.addr.value.trim(), note: f.note.value.trim(), website: f.website.value, mode: CO.mode, pay: (f.querySelector('input[name=pay]:checked') || {}).value || 'cod' };
-    var err = !fd.name ? 'Indiquez votre nom' : !/^0[5-7]\d{8}$/.test(fd.tel) ? 'Numéro de téléphone invalide (ex. 0661 23 45 67)' : !fd.wilaya ? 'Choisissez votre wilaya' : !fd.mode ? 'Choisissez le mode de livraison' : fd.mode !== 'shop' && !fd.commune ? 'Indiquez votre commune' : fd.mode === 'home' && !fd.addr ? 'Indiquez votre adresse' : '';
+    var err = !fd.name ? 'Indiquez votre nom' : !/^0[5-7]\d{8}$/.test(fd.tel) ? 'Numéro de téléphone invalide (ex. 0661 23 45 67)' : !fd.wilaya ? 'Choisissez votre wilaya' : !fd.mode ? 'Choisissez le mode de livraison' : !fd.commune ? 'Indiquez votre commune' : fd.mode === 'home' && !fd.addr ? 'Indiquez votre adresse' : '';
     if (err) { $('#err').textContent = err; return; }
     F = { name: fd.name, tel: fd.tel, tel2: fd.tel2, wilaya: fd.wilaya, commune: fd.commune, addr: fd.addr }; try { localStorage.zmForm = JSON.stringify(F); } catch (x) {}
     $('#err').textContent = ''; var bt = $('#send'); bt.disabled = true; bt.textContent = 'Envoi…';
