@@ -15,7 +15,13 @@ var ICON = {
   ship: '<path d="M1 3h15v13H1zM16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
   px: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
   set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
-  team: '<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/>'
+  team: '<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/>',
+  tel: '<path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8.1 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"/>',
+  wa: '<path d="M21 11.5a8.4 8.4 0 01-12.5 7.3L3 20l1.3-5.3A8.4 8.4 0 1121 11.5z"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  miss: '<path d="M23 1l-6 6M17 1l6 6"/><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8.1 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"/>',
+  print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>'
 };
 function ic(n) { return '<svg class="i" viewBox="0 0 24 24">' + ICON[n] + '</svg>'; }
 function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -39,7 +45,7 @@ function api(a, data, q) {
 function opts(list, sel) { return Object.keys(list).map(function (k) { return '<option value="' + h(k) + '"' + (String(k) === String(sel) ? ' selected' : '') + '>' + h(list[k]) + '</option>'; }).join(''); }
 function pill(s) { return '<span class="pill ' + s + '">' + h(ST[s] || s) + '</span>'; }
 function img(src) { return src ? '../' + src.replace(/^\.\.\//, '') : ''; }
-var MODES = { home: 'Domicile', desk: 'Bureau (stop desk)', shop: 'Retrait boutique' };
+var MODES = { home: 'Domicile', desk: 'Bureau (stop desk)', shop: 'Retrait boutique (ancien)' };
 var SRC = { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', google: 'Google', direct: 'Direct / WhatsApp', whatsapp: 'WhatsApp', snapchat: 'Snapchat', youtube: 'YouTube', autre: 'Autres sites' };
 
 // ---------------------------------------------------------------- connexion
@@ -54,7 +60,7 @@ function login() {
   };
 }
 function boot() {
-  api('me').then(function (j) { ME = j; ST = j.statuses; shell(); route(); }).catch(function () {});
+  api('me').then(function (j) { ME = j; ST = j.statuses; LAST_ID = j.lastId; shell(); route(); }).catch(function () {});
 }
 
 // ---------------------------------------------------------------- structure
@@ -70,24 +76,28 @@ function shell() {
     return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + ic(n[2]) + n[1] + (n[0] === 'orders' && ME.new ? '<span class="n">' + ME.new + '</span>' : '') + '</a>';
   }).join('');
   app.innerHTML = '<div class="shell"><aside class="side" id="side"><div class="logo">ZARINA<small>Back-office boutique</small></div><nav>' + nav + '</nav>' +
-    '<div class="bot">' + h(ME.name) + ' · ' + (ME.role === 'admin' ? 'Administratrice' : 'Confirmatrice') + '<br><a href="../" target="_blank">Voir le site ↗</a><a href="#" id="out">Déconnexion</a><a class="wmk" href="https://webminds.dz" target="_blank" rel="noopener">Réalisé par Webminds</a></div></aside>' +
-    '<main class="main"><div class="top"><button class="burger" id="bg">☰</button><h1 id="ttl"></h1><div id="tact" class="acts"></div></div><div id="view"></div></main></div>';
+    '<div class="bot">' + h(ME.name) + ' · ' + (ME.role === 'admin' ? 'Administratrice' : 'Confirmatrice') + '<br><a href="../" target="_blank">Voir le site ↗</a><a href="#" id="out">Déconnexion</a><a href="#" id="snd">' + (SOUND ? 'Son des commandes : activé' : 'Son des commandes : coupé') + '</a><a class="wmk" href="https://webminds.dz" target="_blank" rel="noopener">Réalisé par Webminds</a></div></aside>' +
+    '<nav class="bnav">' + [['dash', 'Accueil', 'dash', 1], ['orders', 'Commandes', 'orders', 0], ['stock', 'Stock', 'stock', 1], ['products', 'Produits', 'prod', 1], ['customers', 'Clientes', 'users', 0]].filter(function (n) { return !n[3] || ME.role === 'admin'; }).map(function (n) { return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + ic(n[2]) + '<span>' + n[1] + '</span>' + (n[0] === 'orders' && ME.new ? '<span class="n">' + ME.new + '</span>' : '') + '</a>'; }).join('') + '<a href="#" id="bmore">' + ic('stock') + '<span>Menu</span></a></nav>' +
+    '<main class="main"><div class="top"><button class="burger" id="bg">☰</button><h1 id="ttl"></h1><div id="tact" class="acts"></div><button class="gbtn" id="guide" title="Visite guidée"><span>Visite guidée</span></button></div><div id="view"></div></main></div>';
+  $('#guide').onclick = function () { guideMenu(); };
+  var seen = false; try { seen = localStorage.zmWelcome === '1'; } catch (x) {} if (!seen) setTimeout(function () { if (!$('.ov') && !$('.tour')) guideMenu(true); }, 900);
   $('#out').onclick = function (e) { e.preventDefault(); api('logout', {}).then(login); };
-  $('#bg').onclick = function () { $('#side').classList.toggle('open'); };
+  $('#bg').onclick = $('#bmore').onclick = function (e) { e.preventDefault(); $('#side').classList.toggle('open'); };
+  $('#snd').onclick = function (e) { e.preventDefault(); SOUND = !SOUND; try { localStorage.zmSound = SOUND ? '1' : '0'; } catch (x) {} this.textContent = SOUND ? 'Son des commandes : activé' : 'Son des commandes : coupé'; if (SOUND) { beep(); try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (x) {} } };
 }
 function route() {
   var r = (location.hash || '#dash').slice(1).split('/')[0];
   var ok = NAV.some(function (n) { return n[0] === r && (!n[3] || ME.role === 'admin'); });
   if (!ok) r = ME.role === 'admin' ? 'dash' : 'orders';
-  $$('.side nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.r === r); });
+  $$('.side nav a, .bnav a[data-r]').forEach(function (a) { a.classList.toggle('on', a.dataset.r === r); });
   $('#side').classList.remove('open');
-  $$('.ov').forEach(function (o) { o.remove(); });
+  if (!$('.tour')) $$('.ov').forEach(function (o) { o.remove(); });
   $('#tact').innerHTML = '';
   var view = $('#view'); view.innerHTML = '<div class="empty">Chargement…</div>';
   (VIEWS[r] || VIEWS.dash)(view);
 }
 window.addEventListener('hashchange', route);
-function title(t, actions) { $('#ttl').textContent = t; document.title = t + ' · Zarina'; $('#tact').innerHTML = actions || ''; }
+function title(t, actions) { $('#ttl').textContent = t; document.title = (ME && ME.new ? '(' + ME.new + ') ' : '') + t + ' · Zarina'; $('#tact').innerHTML = actions || ''; }
 
 var VIEWS = {};
 
@@ -104,7 +114,7 @@ VIEWS.dash = function (v, days) {
     var fmax = Math.max.apply(null, fun.map(function (f) { return f[1]; }).concat([1]));
     var st = s.status, totSt = Object.keys(st).reduce(function (a, k) { return a + st[k]; }, 0) || 1;
     var srcMax = Math.max.apply(null, s.sources.map(function (x) { return +x.n; }).concat([1]));
-    v.innerHTML =
+    v.innerHTML = '<div id="todo"></div>' +
       '<div class="grid g4">' +
       '<div class="card kpi dark"><small>Chiffre d\'affaires</small><b>' + da(s.period.ca) + '</b><span>' + s.period.n + ' commandes sur ' + days + ' j · aujourd\'hui ' + da(s.today.ca) + '</span></div>' +
       '<div class="card kpi"><small>Panier moyen</small><b>' + da(s.avg) + '</b><span>frais de livraison inclus</span></div>' +
@@ -120,25 +130,42 @@ VIEWS.dash = function (v, days) {
       '<div class="card"><h2>Wilayas</h2>' + (s.wilayas.length ? '<table class="t">' + s.wilayas.map(function (w) { return '<tr><td>' + w.wilaya + ' · ' + h(w.name) + '</td><td class="num">' + w.n + ' cmd</td></tr>'; }).join('') + '</table>' : '<p class="muted">Aucune commande.</p>') + '</div></div>' +
       '<div class="card" style="margin-top:16px"><h2>Stock bas (≤ ' + s.lowLimit + ')</h2>' + (s.low.length ? '<div class="tw"><table class="t"><tr><th>Produit</th><th>Couleur</th><th>Taille</th><th class="num">Stock</th></tr>' + s.low.map(function (l) { return '<tr class="cl" data-p="' + h(l.pid) + '"><td>' + h(l.name) + '</td><td>' + h(l.color) + '</td><td>' + h(l.size) + '</td><td class="num">' + (l.stock > 0 ? '<span class="pill warn">' + l.stock + '</span>' : '<span class="pill bad">Épuisé</span>') + '</td></tr>'; }).join('') + '</table></div>' : '<p class="muted">Tout est en stock.</p>') + '</div>';
     $$('tr[data-p]', v).forEach(function (tr) { tr.onclick = function () { productEditor(tr.dataset.p); }; });
+    api('todo').then(function (t) {
+      var box = $('#todo', v); if (!box) return;
+      var it = [
+        [t['new'], 'à confirmer', t.late ? t.late + ' en attente depuis plus de 24 h' : 'Appelez la cliente pour valider', 'new', 'red'],
+        [t.recall, 'à rappeler', 'Injoignables ou reportées', 'noanswer', 'amber'],
+        [t.toship, 'à expédier', 'Confirmées, à préparer et envoyer', 'confirmed', 'blue'],
+        [t.transit, 'en livraison', 'Colis chez le transporteur', 'shipped', 'violet']
+      ];
+      var alerts = [];
+      if (t.out) alerts.push('<a href="#stock"><b>' + t.out + '</b> produit' + (t.out > 1 ? 's' : '') + ' épuisé' + (t.out > 1 ? 's' : '') + '</a>');
+      if (t.lowv) alerts.push('<a href="#stock"><b>' + t.lowv + '</b> taille' + (t.lowv > 1 ? 's' : '') + ' en rupture ou presque</a>');
+      if (t.noprice) alerts.push('<a href="#products"><b>' + t.noprice + '</b> produit' + (t.noprice > 1 ? 's' : '') + ' sans prix</a>');
+      if (t.nophoto) alerts.push('<a href="#products"><b>' + t.nophoto + '</b> produit' + (t.nophoto > 1 ? 's' : '') + ' sans photo</a>');
+      box.innerHTML = '<div class="card todo"><h2>À faire aujourd\'hui</h2><div class="tdg">' + it.map(function (x) { return '<button class="td ' + x[4] + (x[0] ? '' : ' zero') + '" data-s="' + x[3] + '"><b>' + x[0] + '</b><span>commande' + (x[0] > 1 ? 's' : '') + ' ' + x[1] + '<small>' + (x[0] ? x[2] : 'Rien à faire') + '</small></span></button>'; }).join('') + '</div>' + (alerts.length ? '<div class="tda">Catalogue : ' + alerts.join(' · ') + '</div>' : '') + '</div>';
+      $$('.td', box).forEach(function (b) { b.onclick = function () { OF = { s: b.dataset.s, q: '', p: 1, from: '', to: '' }; location.hash = 'orders'; }; });
+    }).catch(function () {});
   }).catch(function () {});
 };
 
 // ---------------------------------------------------------------- commandes
 var OF = { s: '', q: '', p: 1, from: '', to: '' };
 VIEWS.orders = function (v) {
-  title('Commandes', '<button class="btn ghost sm" id="exp">Exporter (Excel)</button>' + (ME.carrier !== 'none' && ME.role === 'admin' ? '<button class="btn ghost sm" id="sync">Mettre à jour les suivis</button>' : ''));
-  $('#exp').onclick = exportCsv;
+  title('Commandes', '<button class="btn ox sm" id="onew">+ Nouvelle commande</button><button class="btn ghost sm" id="exp">Exporter (Excel)</button>' + (ME.carrier !== 'none' && ME.role === 'admin' ? '<button class="btn ghost sm" id="sync">Mettre à jour les suivis</button>' : ''));
+  $('#exp').onclick = exportCsv; $('#onew').onclick = function () { newOrderDialog(); };
   if ($('#sync')) $('#sync').onclick = function () { var b = this; b.disabled = true; b.textContent = 'Vérification…'; api('carrier_sync', {}).then(function (j) { toast(j.checked + ' colis vérifiés, ' + j.changed + ' mis à jour'); VIEWS.orders(v); }).catch(function () { b.disabled = false; }); };
   var q = 's=' + OF.s + '&q=' + encodeURIComponent(OF.q) + '&p=' + OF.p + '&from=' + OF.from + '&to=' + OF.to;
   api('orders', null, q).then(function (j) {
     var all = Object.keys(j.counts).reduce(function (a, k) { return a + j.counts[k]; }, 0);
     v.innerHTML = '<div class="tabs" id="stabs"><button data-s=""' + (OF.s === '' ? ' class="on"' : '') + '>Toutes<b>' + all + '</b></button>' + Object.keys(ST).map(function (k) { return '<button data-s="' + k + '"' + (OF.s === k ? ' class="on"' : '') + '>' + ST[k] + (j.counts[k] ? '<b>' + j.counts[k] + '</b>' : '') + '</button>'; }).join('') + '</div>' +
       '<div class="bar"><input class="inp" id="oq" placeholder="N°, nom, téléphone, suivi…" value="' + h(OF.q) + '"><input class="inp" type="date" id="of" value="' + OF.from + '" style="max-width:160px"><input class="inp" type="date" id="ot" value="' + OF.to + '" style="max-width:160px">' +
-      '<span style="margin-left:auto" class="acts" id="bulk" hidden><select class="inp" id="bst" style="width:auto"><option value="">Changer le statut…</option>' + opts(ST) + '</select>' + (ME.carrier !== 'none' ? '<button class="btn sm ox" id="bsend">Envoyer au transporteur</button>' : '') + '</span></div>' +
-      (j.rows.length ? '<div class="tw"><table class="t"><tr><th><input type="checkbox" id="call"></th><th>Commande</th><th>Cliente</th><th>Livraison</th><th class="num">Total</th><th>Statut</th><th>Suivi</th></tr>' + j.rows.map(function (o) {
+      '<span style="margin-left:auto" class="acts" id="bulk" hidden><select class="inp" id="bst" style="width:auto"><option value="">Changer le statut…</option>' + opts(ST) + '</select><button class="btn sm ghost" id="bprint">Imprimer les bons</button>' + (ME.carrier !== 'none' ? '<button class="btn sm ox" id="bsend">Envoyer au transporteur</button>' : '') + '</span></div>' +
+      (j.rows.length ? '<div class="tw"><table class="t ot"><tr><th><input type="checkbox" id="call"></th><th>Commande</th><th>Cliente</th><th>Livraison</th><th class="num">Total</th><th>Statut</th><th>Suivi</th><th>Actions rapides</th></tr>' + j.rows.map(function (o) {
         return '<tr class="cl" data-id="' + o.id + '"><td onclick="event.stopPropagation()"><input type="checkbox" class="ck" value="' + o.id + '"></td><td><b>' + h(o.num) + '</b><br><span class="small muted">' + dt(o.created) + ' · ' + (o.items || 0) + ' art.</span></td>' +
           '<td>' + h(o.name) + (o.flags ? o.flags.split(',').map(function (f) { return '<span class="flag">' + (f === 'doublon' ? 'Doublon ?' : 'A déjà retourné') + '</span>'; }).join('') : '') + '<br><span class="small muted">' + h(o.tel) + (o.calls ? ' · ' + o.calls + ' appel' + (o.calls > 1 ? 's' : '') : '') + '</span></td>' +
-          '<td>' + o.wilaya + ' · ' + h(o.wname || '') + '<br><span class="small muted">' + h(MODES[o.mode] || o.mode) + (o.commune ? ' · ' + h(o.commune) : '') + '</span></td><td class="num"><b>' + da(o.total) + '</b></td><td>' + pill(o.status) + '</td><td class="small">' + (o.tracking ? h(o.tracking) + '<br><span class="muted">' + h(o.carrier_status || '') + '</span>' : '<span class="muted">—</span>') + '</td></tr>';
+          '<td>' + o.wilaya + ' · ' + h(o.wname || '') + '<br><span class="small muted">' + h(MODES[o.mode] || o.mode) + (o.commune ? ' · ' + h(o.commune) : '') + '</span></td><td class="num"><b>' + da(o.total) + '</b></td><td>' + pill(o.status) + '</td><td class="small">' + (o.tracking ? h(o.tracking) + '<br><span class="muted">' + h(o.carrier_status || '') + '</span>' : '<span class="muted">—</span>') + '</td>' +
+          '<td class="qa" onclick="event.stopPropagation()"><a class="qb call" href="tel:' + h(o.tel) + '" title="Appeler">' + ic('tel') + '</a><a class="qb wa" target="_blank" href="' + waConfirm(o) + '" title="WhatsApp">' + ic('wa') + '</a>' + (OPEN_ST.indexOf(o.status) > -1 ? '<button class="qb ok" data-qc="' + o.id + '" title="Confirmer la commande">' + ic('check') + '</button><button class="qb na" data-qn="' + o.id + '" title="Pas de réponse">' + ic('miss') + '</button>' : (o.status === 'confirmed' ? '<button class="qb" data-qp="' + o.id + '" title="Imprimer le bon">' + ic('print') + '</button>' : '')) + '</td></tr>';
       }).join('') + '</table></div>' + (j.total > 50 ? '<div class="bar" style="margin-top:12px;justify-content:center">' + (j.page > 1 ? '<button class="btn ghost sm" id="pp">← Précédentes</button>' : '') + '<span class="muted small">Page ' + j.page + ' / ' + Math.ceil(j.total / 50) + '</span>' + (j.page * 50 < j.total ? '<button class="btn ghost sm" id="pn">Suivantes →</button>' : '') + '</div>' : '') : '<div class="card empty">Aucune commande ' + (OF.s ? '« ' + ST[OF.s] + ' »' : '') + ' pour le moment.</div>');
     $$('#stabs button').forEach(function (b) { b.onclick = function () { OF.s = b.dataset.s; OF.p = 1; VIEWS.orders(v); }; });
     var t; $('#oq').oninput = function () { clearTimeout(t); var val = this.value; t = setTimeout(function () { OF.q = val; OF.p = 1; VIEWS.orders(v); }, 400); };
@@ -151,6 +178,10 @@ VIEWS.orders = function (v) {
     if ($('#call')) $('#call').onchange = function () { var on = this.checked; $$('.ck', v).forEach(function (c) { c.checked = on; }); upd(); };
     $('#bst').onchange = function () { var s = this.value; if (!s) return; api('orders_bulk', { ids: sel(), status: s }).then(function (r) { toast(r.n + ' commande(s) → ' + ST[s]); VIEWS.orders(v); }).catch(function () {}); };
     if ($('#bsend')) $('#bsend').onclick = function () { sendCarrier(sel(), null, function () { VIEWS.orders(v); }); };
+    $('#bprint').onclick = function () { printSlips(sel()); };
+    $$('[data-qc]', v).forEach(function (b) { b.onclick = function () { b.disabled = true; api('order_save', { id: +b.dataset.qc, status: 'confirmed' }).then(function () { toast('Commande confirmée'); poll(); VIEWS.orders(v); }).catch(function () { b.disabled = false; }); }; });
+    $$('[data-qn]', v).forEach(function (b) { b.onclick = function () { b.disabled = true; api('order_call', { id: +b.dataset.qn, noanswer: 1 }).then(function () { toast('Appel sans réponse noté'); poll(); VIEWS.orders(v); }).catch(function () { b.disabled = false; }); }; });
+    $$('[data-qp]', v).forEach(function (b) { b.onclick = function () { printSlips([+b.dataset.qp]); }; });
   }).catch(function () {});
 };
 function exportCsv() {
@@ -179,7 +210,7 @@ function orderDrawer(id, onChange) {
     d.innerHTML = '<div class="dh"><h2>' + h(o.num) + '</h2>' + pill(o.status) + '<button class="x" id="dx">×</button></div>' +
       '<p class="muted small" style="margin:-10px 0 16px">Passée le ' + dt(o.created) + ' · source : ' + h(SRC[o.src] || o.src || 'direct') + (o.utm && o.utm.utm_campaign ? ' · campagne ' + h(o.utm.utm_campaign) : '') + '</p>' +
       (o.blacklisted ? '<div class="maq" style="background:var(--red-s);color:var(--red);border-color:#efc3bd">Numéro en liste noire : ' + h(o.blacklisted) + '</div>' : '') +
-      '<div class="acts" style="margin-bottom:16px"><a class="btn ox" href="tel:' + h(o.tel) + '" id="dcall">Appeler</a><a class="btn green" href="' + wa + '" target="_blank">WhatsApp</a><button class="btn ghost" id="dna">Sans réponse (' + o.calls + ')</button>' +
+      '<div class="acts" style="margin-bottom:16px"><a class="btn ox" href="tel:' + h(o.tel) + '" id="dcall">Appeler</a><a class="btn green" href="' + wa + '" target="_blank">WhatsApp</a><button class="btn ghost" id="dna">Sans réponse (' + o.calls + ')</button><button class="btn ghost" id="dprint">Imprimer le bon</button>' +
       (o.status === 'new' || o.status === 'noanswer' || o.status === 'postponed' ? '<button class="btn" id="dconf">Confirmer</button>' : '') + '</div>' +
       '<div class="grid g2"><div class="card"><h2>Cliente</h2><div class="fg">' +
       '<label class="f full"><span>Nom</span><input class="inp" data-k="name" value="' + h(o.name) + '"></label>' +
@@ -198,7 +229,7 @@ function orderDrawer(id, onChange) {
       '<label class="f" style="margin-top:14px"><span>Note interne</span><textarea class="inp" data-k="admin_note" placeholder="Visible uniquement dans l\'admin">' + h(o.admin_note || '') + '</textarea></label></div>' +
       '<div class="card"><h2>Historique</h2><div class="tl">' + o.history.slice().reverse().map(function (x) { return '<div><b>' + h(ST[x.s] || x.s) + '</b> · ' + dt(x.t) + '<br><span class="muted small">' + h(x.u || '') + (x.x ? ' — ' + h(x.x) : '') + '</span></div>'; }).join('') + '</div></div></div>' +
       '<div class="acts" style="margin-top:18px"><button class="btn ox" id="dsave">Enregistrer</button>' + (ME.role === 'admin' ? '<button class="btn ghost" id="dbl">' + (o.blacklisted ? 'Retirer de la liste noire' : 'Mettre en liste noire') + '</button><button class="btn red" id="ddel" style="margin-left:auto">Supprimer</button>' : '') + '</div>';
-    $('#dx', d).onclick = close;
+    $('#dx', d).onclick = close; $('#dprint', d).onclick = function () { printSlips([o.id]); };
     $('#dna', d).onclick = function () { api('order_call', { id: o.id, noanswer: 1 }).then(function () { toast('Appel sans réponse noté'); load(); }); };
     if ($('#dconf', d)) $('#dconf', d).onclick = function () { api('order_save', { id: o.id, status: 'confirmed' }).then(function () { toast('Commande confirmée'); load(); }); };
     $('#dsave', d).onclick = function () {
@@ -219,6 +250,239 @@ function orderDrawer(id, onChange) {
   load();
 }
 
+// ---------------------------------------------------------------- outils commandes
+function waConfirm(o) { return 'https://wa.me/213' + String(o.tel).replace(/^0/, '') + '?text=' + encodeURIComponent('Bonjour ' + String(o.name).split(' ')[0] + ', c\'est Zarina Mode. Nous avons bien reçu votre commande ' + o.num + ' (' + da(o.total) + '). Pouvez-vous nous la confirmer ?'); }
+var OPEN_ST = ['new', 'noanswer', 'postponed'];
+
+// Bons de préparation imprimables (un par commande, 2 par page A4)
+function printSlips(ids) {
+  if (!ids.length) return;
+  var w = window.open('', '_blank');
+  if (!w) return toast('Autorisez les fenêtres pop-up pour imprimer', 1);
+  w.document.write('<p style="font:16px sans-serif;padding:30px">Préparation des bons…</p>');
+  Promise.all(ids.map(function (id) { return api('order', null, 'id=' + id).then(function (j) { return j.order; }); })).then(function (os) {
+    var css = 'body{margin:0;font:13px/1.45 Arial,Helvetica,sans-serif;color:#111}.s{box-sizing:border-box;width:190mm;min-height:128mm;margin:8mm auto;border:1.5px solid #111;padding:8mm;page-break-inside:avoid;display:flex;flex-direction:column}.h{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #111;padding-bottom:4mm;margin-bottom:4mm}.h b{font:700 24px Georgia,serif;letter-spacing:.16em}.h .n{text-align:right}.h .n b{font:700 20px Arial;letter-spacing:0}.g{display:flex;gap:8mm}.g>div{flex:1}h4{margin:0 0 2px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#555}.big{font-size:17px;font-weight:700}table{width:100%;border-collapse:collapse;margin-top:5mm}th,td{text-align:left;padding:5px 4px;border-bottom:1px solid #bbb;font-size:12.5px}th{font-size:10px;text-transform:uppercase;letter-spacing:.08em}td.r,th.r{text-align:right}.t{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;padding-top:5mm}.t .tot{border:2px solid #111;padding:3mm 5mm;text-align:right}.t .tot b{display:block;font-size:22px}.bx{display:inline-block;width:11px;height:11px;border:1.5px solid #111;margin-right:5px;vertical-align:-1px}@media print{.s{margin:6mm auto}.np{display:none}}';
+    var body = os.map(function (o) {
+      return '<div class="s"><div class="h"><div><b>ZARINA</b><br>Bon de préparation</div><div class="n"><b>' + h(o.num) + '</b><br>' + dt(o.created) + (o.tracking ? '<br>Suivi : ' + h(o.tracking) : '') + '</div></div>' +
+        '<div class="g"><div><h4>Cliente</h4><div class="big">' + h(o.name) + '</div>' + h(o.tel) + (o.tel2 ? ' / ' + h(o.tel2) : '') + '</div><div><h4>Livraison · ' + h(MODES[o.mode] || o.mode) + '</h4><div class="big">' + o.wilaya + ' · ' + h(o.wname || '') + '</div>' + h(o.commune || '') + (o.addr ? '<br>' + h(o.addr) : '') + '</div></div>' +
+        '<table><tr><th></th><th>Article</th><th>Couleur</th><th>Taille</th><th class="r">Qté</th><th class="r">Prix</th></tr>' + o.items.map(function (i) { return '<tr><td><span class="bx"></span></td><td>' + h(i.name) + '</td><td>' + h(i.color) + '</td><td><b>' + h(i.size) + '</b></td><td class="r"><b>' + i.qty + '</b></td><td class="r">' + da(i.total) + '</td></tr>'; }).join('') + '</table>' +
+        (o.note ? '<p><b>Note cliente :</b> ' + h(o.note) + '</p>' : '') + (o.admin_note ? '<p><b>Note interne :</b> ' + h(o.admin_note) + '</p>' : '') +
+        '<div class="t"><div>Articles ' + da(o.subtotal) + (+o.discount ? ' · remise −' + da(o.discount) : '') + ' · livraison ' + da(o.shipping) + '<br>Paiement à la livraison</div><div class="tot">Total à encaisser<b>' + da(o.total) + '</b></div></div></div>';
+    }).join('');
+    w.document.open(); w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Bons de préparation Zarina</title><style>' + css + '</style></head><body>' + body + '</body></html>'); w.document.close();
+    setTimeout(function () { w.focus(); w.print(); }, 350);
+  }).catch(function () { w.close(); });
+}
+
+// Commande saisie à la main (Instagram, WhatsApp, téléphone)
+function newOrderDialog(pre, done) {
+  var ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = '<div class="drawer"><div class="empty">Chargement…</div></div>'; document.body.appendChild(ov);
+  var d = ov.firstChild, PS = [], SHIP = {}, L = [], cur = null, shipEdited = false;
+  function close() { if (L.length && !confirm('Fermer sans enregistrer la commande ?')) return; ov.remove(); }
+  ov.onclick = function (e) { if (e.target === ov) close(); };
+  api('stock_overview').then(function (j) { PS = j.rows.filter(function (p) { return p.colors.length; }); SHIP = j.ship; build(); }).catch(function () { ov.remove(); });
+  function vprice(p, s) { return s.price != null ? s.price : p.price; }
+  function build() {
+    pre = pre || {};
+    var wl = {}; Object.keys(SHIP).forEach(function (k) { wl[k] = k + ' · ' + SHIP[k][0]; });
+    d.innerHTML = '<div class="dh"><h2>Nouvelle commande</h2><button class="x" id="nx">×</button></div><p class="muted small" style="margin:-10px 0 16px">Pour une cliente qui commande par Instagram, WhatsApp ou téléphone. Le stock est mis à jour comme pour une commande du site.</p>' +
+      '<div class="card"><h2>Cliente</h2><div class="fg"><label class="f"><span>Nom et prénom</span><input class="inp" id="nn" value="' + h(pre.name || '') + '"></label><label class="f"><span>Téléphone</span><input class="inp" id="nt" type="tel" inputmode="numeric" placeholder="0661234567" value="' + h(pre.tel || '') + '"></label>' +
+      '<label class="f"><span>Wilaya</span><select class="inp" id="nw"><option value="">Choisir…</option>' + opts(wl, pre.wilaya || '') + '</select></label><label class="f"><span>Commune</span><input class="inp" id="nc" list="ncl" value="' + h(pre.commune || '') + '"><datalist id="ncl"></datalist></label>' +
+      '<label class="f"><span>Livraison</span><select class="inp" id="nm"><option value="home">À domicile</option><option value="desk">Au bureau du livreur</option></select></label><label class="f"><span>Adresse (si domicile)</span><input class="inp" id="na"></label>' +
+      '<label class="f"><span>Commande reçue par</span><select class="inp" id="ns">' + opts({ instagram: 'Instagram', whatsapp: 'WhatsApp', facebook: 'Facebook', tiktok: 'TikTok', direct: 'Téléphone / autre' }, 'instagram') + '</select></label><label class="f"><span>Note interne</span><input class="inp" id="nno"></label></div></div>' +
+      '<div class="card" style="margin-top:16px"><h2>Articles</h2><input class="inp" id="nq" type="search" placeholder="Rechercher un produit…"><div class="npl" id="npl"></div><div id="nvar"></div><div id="nlines"></div></div>' +
+      '<div class="card" style="margin-top:16px"><div class="fg"><label class="f"><span>Remise (DA)</span><input class="inp" id="nd" type="number" min="0" value="0"></label><label class="f"><span>Frais de livraison (DA)</span><input class="inp" id="nsh" type="number" min="0" value=""><small id="nshh"></small></label></div><div class="ntot" id="ntot"></div>' +
+      '<label class="chk" style="margin-top:12px"><input type="checkbox" id="nok" checked> La cliente a déjà confirmé (sinon la commande arrive en « Nouvelle »)</label></div>' +
+      '<div class="acts" style="margin-top:18px"><button class="btn ox" id="nsave">Créer la commande</button><button class="btn ghost" id="ncancel">Annuler</button></div>';
+    $('#nx', d).onclick = $('#ncancel', d).onclick = close;
+    $('#nq', d).oninput = plist; $('#nw', d).onchange = function () { shipEdited = false; coms(); tot(); }; $('#nm', d).onchange = function () { shipEdited = false; tot(); };
+    $('#nd', d).oninput = tot; $('#nsh', d).oninput = function () { shipEdited = true; tot(); };
+    $('#nsave', d).onclick = save; plist(); lines(); if (pre.wilaya) coms();
+  }
+  function coms() { var w = $('#nw', d).value; if (!w) return; fetch('../zm-api/communes.php?w=' + w).then(function (r) { return r.json(); }).then(function (j) { $('#ncl', d).innerHTML = (j.communes || []).map(function (c) { return '<option value="' + h(c) + '">'; }).join(''); }).catch(function () {}); }
+  function plist() {
+    var q = $('#nq', d).value.trim().toLowerCase(), list = PS.filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) > -1; }).slice(0, q ? 12 : 8);
+    $('#npl', d).innerHTML = list.map(function (p) { return '<button class="npi' + (cur === p.id ? ' on' : '') + '" data-id="' + h(p.id) + '">' + (/\.(jpe?g|png|webp)$/i.test(p.img) ? '<img src="' + img(p.img) + '">' : '<i></i>') + '<span>' + h(p.name) + '<small>' + (p.price ? da(p.price) : 'Prix à saisir') + '</small></span></button>'; }).join('') || '<p class="muted small">Aucun produit trouvé.</p>';
+    $$('.npi', d).forEach(function (b) { b.onclick = function () { cur = b.dataset.id; plist(); vars(); }; });
+  }
+  function vars() {
+    var p = PS.filter(function (x) { return x.id === cur; })[0], o = $('#nvar', d); if (!p) { o.innerHTML = ''; return; }
+    o.innerHTML = '<div class="nvar"><b>' + h(p.name) + '</b> <span class="muted small">— cliquez sur la taille à ajouter</span>' + p.colors.map(function (c, ci) { return '<div class="nvc"><span class="cdot"><i style="background:' + h(c.hex || '#ccc') + '"></i>' + h(c.name) + '</span>' + c.sizes.map(function (s, si) { var left = s.stock - L.filter(function (l) { return l.ref === s.ref; }).reduce(function (a, l) { return a + l.q; }, 0); return '<button class="nsz"' + (left > 0 ? '' : ' disabled') + ' data-c="' + ci + '" data-s="' + si + '">' + h(s.size) + '<small>' + (left > 0 ? left + ' dispo' : 'épuisé') + '</small></button>'; }).join('') + '</div>'; }).join('') + '</div>';
+    $$('.nsz', o).forEach(function (b) { b.onclick = function () { var c = p.colors[+b.dataset.c], s = c.sizes[+b.dataset.s], ex = L.filter(function (l) { return l.ref === s.ref; })[0]; if (ex) ex.q++; else L.push({ ref: s.ref, q: 1, price: vprice(p, s) || '', name: p.name, color: c.name, size: s.size, max: s.stock }); lines(); vars(); }; });
+  }
+  function lines() {
+    var o = $('#nlines', d);
+    o.innerHTML = L.length ? '<table class="t" style="margin-top:12px"><tr><th>Article</th><th style="width:120px">Qté</th><th style="width:130px">Prix unitaire</th><th></th></tr>' + L.map(function (l, i) { return '<tr data-i="' + i + '"><td><b>' + h(l.name) + '</b><br><span class="small muted">' + h(l.color) + ' · taille ' + h(l.size) + '</span></td><td><div class="step"><button data-d="-1">−</button><input type="number" min="1" value="' + l.q + '" class="lq"><button data-d="1">+</button></div></td><td><input class="inp lp" type="number" min="0" value="' + h(l.price) + '"></td><td><button class="btn red sm ldel">×</button></td></tr>'; }).join('') + '</table>' : '<p class="muted small" style="margin-top:12px">Aucun article pour l\'instant.</p>';
+    $$('tr[data-i]', o).forEach(function (tr) { var l = L[+tr.dataset.i];
+      $$('.step button', tr).forEach(function (b) { b.onclick = function () { l.q = Math.max(1, Math.min(l.max, l.q + (+b.dataset.d))); lines(); vars(); }; });
+      $('.lq', tr).onchange = function () { l.q = Math.max(1, Math.min(l.max, parseInt(this.value, 10) || 1)); lines(); vars(); };
+      $('.lp', tr).oninput = function () { l.price = this.value; tot(); };
+      $('.ldel', tr).onclick = function () { L.splice(+tr.dataset.i, 1); lines(); vars(); }; });
+    tot();
+  }
+  function tot() {
+    var sub = L.reduce(function (a, l) { return a + (+l.price || 0) * l.q; }, 0), w = SHIP[$('#nw', d).value], m = $('#nm', d).value, auto = w ? (m === 'home' ? w[1] : w[2]) : null, si = $('#nsh', d);
+    if (!shipEdited) si.value = auto == null ? '' : auto;
+    $('#nshh', d).textContent = w ? (auto == null ? 'Ce mode n\'a pas de tarif pour cette wilaya : saisissez le montant.' : 'Tarif de la wilaya : ' + da(auto)) : '';
+    var sh = +si.value || 0, dsc = Math.min(sub, +$('#nd', d).value || 0);
+    $('#ntot', d).innerHTML = '<span>Articles <b>' + da(sub) + '</b></span>' + (dsc ? '<span>Remise <b>−' + da(dsc) + '</b></span>' : '') + '<span>Livraison <b>' + da(sh) + '</b></span><span class="big">Total à encaisser <b>' + da(sub - dsc + sh) + '</b></span>';
+  }
+  function save() {
+    var data = { name: $('#nn', d).value.trim(), tel: $('#nt', d).value, wilaya: $('#nw', d).value, commune: $('#nc', d).value.trim(), mode: $('#nm', d).value, addr: $('#na', d).value.trim(), src: $('#ns', d).value, admin_note: $('#nno', d).value, discount: $('#nd', d).value, shipping: $('#nsh', d).value, status: $('#nok', d).checked ? 'confirmed' : 'new', items: L.map(function (l) { return { ref: l.ref, q: l.q, price: l.price }; }) };
+    var b = $('#nsave', d); b.disabled = true;
+    api('order_create', data).then(function (j) { L = []; ov.remove(); toast('Commande ' + j.num + ' créée'); if (done) done(j); else orderDrawer(j.id, function () { if ((location.hash || '').indexOf('orders') > -1) VIEWS.orders($('#view')); }); }).catch(function () { b.disabled = false; });
+  }
+}
+
+// Fiche cliente : toutes ses commandes
+function customerDrawer(c, onChange) {
+  var ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = '<div class="drawer" style="width:min(620px,100%)"><div class="empty">Chargement…</div></div>'; document.body.appendChild(ov);
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  function load() { api('customer', null, 'tel=' + encodeURIComponent(c.tel)).then(function (j) {
+    var d = ov.firstChild, n = j.rows.length, dl = j.rows.filter(function (o) { return o.status === 'delivered'; }), rt = j.rows.filter(function (o) { return o.status === 'returned'; }).length, ca = dl.reduce(function (a, o) { return a + (+o.total); }, 0), fin = dl.length + rt;
+    d.innerHTML = '<div class="dh"><h2>' + h(c.name) + '</h2><button class="x" id="cx">×</button></div>' + (j.bl !== null ? '<div class="maq" style="background:var(--red-s);color:var(--red);border-color:#efc3bd">En liste noire' + (j.bl ? ' : ' + h(j.bl) : '') + '</div>' : '') +
+      '<div class="acts" style="margin-bottom:16px"><a class="btn ox" href="tel:' + h(c.tel) + '">Appeler ' + h(c.tel) + '</a><a class="btn green" target="_blank" href="https://wa.me/213' + h(String(c.tel).replace(/^0/, '')) + '">WhatsApp</a><button class="btn ghost" id="cnew">+ Nouvelle commande</button></div>' +
+      '<div class="kpis"><div class="card kpi"><small>Commandes</small><b>' + n + '</b><span>' + dl.length + ' livrée' + (dl.length > 1 ? 's' : '') + '</span></div><div class="card kpi"><small>Achats livrés</small><b>' + da(ca) + '</b><span>' + (dl.length ? 'panier moyen ' + da(ca / dl.length) : '—') + '</span></div><div class="card kpi"><small>Taux de retour</small><b style="color:' + (rt ? 'var(--red)' : 'inherit') + '">' + (fin ? Math.round(100 * rt / fin) + ' %' : '—') + '</b><span>' + rt + ' colis retourné' + (rt > 1 ? 's' : '') + '</span></div></div>' +
+      (j.items.length ? '<div class="card" style="margin-bottom:16px"><h2>Ce qu\'elle achète</h2><div class="chips">' + j.items.map(function (i) { return '<span class="pill">' + h(i.name) + ' × ' + i.q + '</span>'; }).join(' ') + '</div></div>' : '') +
+      '<div class="tw"><table class="t"><tr><th>Commande</th><th>Livraison</th><th class="num">Total</th><th>Statut</th></tr>' + j.rows.map(function (o) { return '<tr class="cl" data-id="' + o.id + '"><td><b>' + h(o.num) + '</b><br><span class="small muted">' + dt(o.created) + ' · ' + (o.items || 0) + ' art.</span></td><td>' + o.wilaya + ' · ' + h(o.wname || '') + '<br><span class="small muted">' + h(o.commune || '') + '</span></td><td class="num"><b>' + da(o.total) + '</b></td><td>' + pill(o.status) + '</td></tr>'; }).join('') + '</table></div>';
+    $('#cx', d).onclick = function () { ov.remove(); onChange && onChange(); };
+    $('#cnew', d).onclick = function () { ov.remove(); newOrderDialog({ name: c.name, tel: c.tel, wilaya: c.wilaya }); };
+    $$('tr[data-id]', d).forEach(function (tr) { tr.onclick = function () { orderDrawer(+tr.dataset.id, load); }; });
+  }).catch(function () { ov.remove(); }); }
+  load();
+}
+
+// Alerte nouvelle commande : son + pastille + titre de l'onglet
+var LAST_ID = null, ACTX = null, SOUND = true; try { SOUND = localStorage.zmSound !== '0'; } catch (e) {}
+document.addEventListener('click', function () { if (!ACTX) { try { ACTX = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } }, true);
+function beep() { if (!SOUND || !ACTX) return; try { [880, 1175, 1568].forEach(function (f, i) { var o = ACTX.createOscillator(), g = ACTX.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(ACTX.destination); var t = ACTX.currentTime + i * 0.16; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.start(t); o.stop(t + 0.32); }); } catch (e) {} }
+function badge(n) { ME.new = n; $$('[data-r="orders"]').forEach(function (a) { var s = $('.n', a); if (n) { if (!s) { s = document.createElement('span'); s.className = 'n'; a.appendChild(s); } s.textContent = n; } else if (s) s.remove(); }); document.title = (n ? '(' + n + ') ' : '') + document.title.replace(/^\(\d+\) /, ''); }
+function poll() {
+  if (!ME || document.querySelector('.login')) return;
+  fetch(API + '?a=me', { headers: { 'X-ZM': '1' }, credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.ok) return;
+    if (LAST_ID !== null && j.lastId > LAST_ID) {
+      beep(); toast('Nouvelle commande reçue', 0);
+      try { if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('Zarina — nouvelle commande', { body: j.new + ' commande(s) à confirmer', icon: 'favicon.svg' }); } catch (e) {}
+      var r = (location.hash || '#dash').slice(1); if ((r === 'orders' || r === 'dash') && !document.querySelector('.ov') && !document.querySelector('.tour')) route();
+    }
+    LAST_ID = j.lastId; badge(j.new);
+  }).catch(function () {});
+}
+setInterval(poll, 40000);
+
+// ---------------------------------------------------------------- visite guidée
+function waitFor(sel, ms) { return new Promise(function (res) { if (!sel) return res(null); var t0 = Date.now(); (function tick() { var el = typeof sel === 'function' ? sel() : $(sel); if (el && el.getBoundingClientRect().width) return res(el); if (Date.now() - t0 > (ms || 2500)) return res(null); setTimeout(tick, 80); })(); }); }
+function closeOv() { $$('.ov').forEach(function (o) { o.remove(); }); }
+function goto(r) { closeOv(); if ((location.hash || '#dash').slice(1) !== r) location.hash = r; }
+function tour(steps, key) {
+  if ($('.tour')) return;
+  var i = 0, root = document.createElement('div'); root.className = 'tour'; root.innerHTML = '<div class="thole"></div><div class="ttip" role="dialog" aria-live="polite"></div>'; document.body.appendChild(root);
+  var hole = $('.thole', root), tip = $('.ttip', root), cur = null, raf;
+  function end() { cancelAnimationFrame(raf); window.removeEventListener('resize', place); root.remove(); closeOv(); try { localStorage['zmTour_' + key] = '1'; } catch (e) {} if ((location.hash || '').length < 2 || !$('#view').innerHTML) route(); }
+  function place() {
+    var s = steps[i]; if (!s) return;
+    var vw = innerWidth, vh = innerHeight, mob = vw < 700;
+    if (!cur) { hole.style.cssText = 'left:50%;top:50%;width:0;height:0'; tip.className = 'ttip mid'; tip.style.cssText = ''; return; }
+    var r = cur.getBoundingClientRect(), pad = 6, x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad), w = Math.min(vw - x - 4, r.width + pad * 2), hh = Math.min(vh - y - 4, r.height + pad * 2);
+    hole.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + hh + 'px';
+    tip.className = 'ttip'; tip.style.cssText = '';
+    if (mob) { tip.classList.add(y + hh / 2 > vh / 2 ? 'mtop' : 'mbot'); return; }
+    var tw = tip.offsetWidth, th = tip.offsetHeight, left = Math.min(vw - tw - 12, Math.max(12, x + w / 2 - tw / 2)), top;
+    if (y + hh + 14 + th < vh) top = y + hh + 14; else if (y - 14 - th > 0) top = y - 14 - th; else { top = Math.max(12, vh - th - 16); left = x > vw / 2 ? 16 : vw - tw - 16; }
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(dir) {
+    var s = steps[i]; if (!s) return end();
+    tip.style.opacity = '.4';
+    Promise.resolve(s.go && s.go()).then(function () { return waitFor(s.sel, s.wait); }).then(function (el) {
+      if (!$('.tour')) return;
+      if (s.sel && !el) { i += dir || 1; if (i < 0) i = 0; return show(dir || 1); }
+      cur = el;
+      tip.innerHTML = '<div class="tn">' + (i + 1) + ' / ' + steps.length + '</div><h3>' + s.t + '</h3><p>' + s.x + '</p><div class="tb"><button class="tskip">Passer la visite</button><span></span>' + (i ? '<button class="btn ghost sm tprev">← Retour</button>' : '') + '<button class="btn ox sm tnext">' + (i === steps.length - 1 ? 'Terminer' : 'Suivant →') + '</button></div>';
+      $('.tskip', tip).onclick = end; $('.tnext', tip).onclick = function () { i++; show(1); }; if ($('.tprev', tip)) $('.tprev', tip).onclick = function () { i--; show(-1); };
+      tip.style.opacity = '1';
+      if (el) { el.scrollIntoView({ block: 'center', inline: 'nearest' }); setTimeout(place, 60); setTimeout(place, 420); } else place();
+      $('.tnext', tip).focus();
+    });
+  }
+  window.addEventListener('resize', place);
+  root.onkeydown = function (e) { if (e.key === 'Escape') end(); if (e.key === 'ArrowRight') { i++; show(1); } if (e.key === 'ArrowLeft' && i) { i--; show(-1); } };
+  show(1);
+}
+function firstRow(sel) { return function () { return $(sel); }; }
+var TOURS = {
+  decouverte: { n: 'Découvrir l\'espace d\'administration', d: 'Le tour complet en 2 minutes : le menu, le tableau de bord, où trouver chaque chose.', admin: 1, steps: function () { return [
+    { go: function () { goto('dash'); }, t: 'Bienvenue dans votre boutique', x: 'Cet espace vous permet de tout gérer vous-même : commandes, produits, stock, livraison et publicité. Cette visite vous montre où cliquer. Vous pouvez la passer à tout moment et la relancer depuis le bouton « Visite guidée ».' },
+    { sel: '.side nav, .bnav', t: 'Le menu', x: 'Tout se trouve ici. En haut ce que vous utilisez tous les jours (commandes, clientes), puis votre catalogue, puis les réglages.' },
+    { sel: '#todo', t: 'À faire aujourd\'hui', x: 'Chaque matin, regardez ce bloc : les commandes à confirmer, à expédier, les clientes à rappeler et les produits épuisés. Un clic vous emmène au bon endroit.' },
+    { sel: '.kpi.dark', t: 'Votre chiffre d\'affaires', x: 'Le total des ventes sur la période choisie, et celui d\'aujourd\'hui. Les boutons en haut à droite changent la période (7 jours, 30 jours…).' },
+    { sel: '.funnel', t: 'Le parcours de vos clientes', x: 'Combien de visiteuses regardent un produit, l\'ajoutent au panier, puis commandent. Si beaucoup ajoutent au panier mais peu commandent, c\'est souvent le prix de livraison.' },
+    { sel: '[data-r="orders"]', t: 'Commandes', x: 'Chaque commande passée sur le site arrive ici. Une pastille rouge indique le nombre de commandes à confirmer, et un son vous prévient.' },
+    { sel: '[data-r="products"]', t: 'Produits', x: 'Ajouter un article, changer un prix, une photo, une couleur ou une taille.' },
+    { sel: '[data-r="stock"]', t: 'Stock', x: 'Voir en un coup d\'œil ce qu\'il vous reste et corriger les quantités en quelques clics.' },
+    { sel: '[data-r="shipping"]', t: 'Livraison & transporteur', x: 'Vos tarifs de livraison par wilaya et la liaison avec votre société de livraison pour envoyer les colis en un clic.' },
+    { sel: '[data-r="pixels"]', t: 'Pixels & publicité', x: 'Pour relier vos publicités Facebook, Instagram et TikTok au site et savoir quelles publicités rapportent des commandes.' },
+    { sel: '#guide', t: 'Besoin d\'aide ?', x: 'Ce bouton relance les visites guidées : traiter une commande, ajouter un produit, gérer le stock, organiser les catégories.' }
+  ]; } },
+  commande: { n: 'Traiter une commande, de A à Z', d: 'Confirmer par téléphone, préparer le colis, l\'envoyer au livreur, suivre la livraison.', steps: function () { var has = false; return [
+    { go: function () { OF = { s: '', q: '', p: 1, from: '', to: '' }; goto('orders'); route(); }, sel: '#stabs', t: 'Les étapes d\'une commande', x: 'Une commande passe par ces étapes : <b>Nouvelle</b> (à confirmer) → <b>Confirmée</b> (à préparer) → <b>Expédiée</b> → <b>Livrée</b>. Cliquez sur une étape pour ne voir que ces commandes.' },
+    { sel: '#oq', t: 'Retrouver une commande', x: 'Tapez un numéro de commande, un nom ou un numéro de téléphone.' },
+    { sel: firstRow('.ot tr[data-id] .qa'), wait: 900, t: 'Les actions rapides', x: 'Sans ouvrir la commande : <b>téléphone</b> pour appeler la cliente, <b>WhatsApp</b> pour lui écrire (le message est déjà prêt), <b>✓</b> pour confirmer, et le téléphone barré si elle ne répond pas (la commande passe en « Injoignable » et les appels sont comptés).' },
+    { go: function () { var r = $('.ot tr[data-id]'); has = !!r; if (r && !$('.ov')) r.click(); }, sel: '.drawer .dh', wait: 1500, t: 'Le détail de la commande', x: 'Un clic sur une ligne ouvre la commande : numéro, date, et d\'où vient la cliente (Instagram, Facebook…).' },
+    { sel: '.drawer #dcall', wait: 500, t: '1. Appeler pour confirmer', x: 'Appelez la cliente pour vérifier la taille, la couleur et l\'adresse. Si elle confirme, cliquez sur <b>Confirmer</b>. Si elle ne répond pas, cliquez sur <b>Sans réponse</b>.' },
+    { sel: '.drawer .fg', wait: 500, t: '2. Corriger si besoin', x: 'Vous pouvez corriger le nom, le téléphone, la commune, l\'adresse ou les frais de livraison. En dessous, l\'historique de la cliente : méfiez-vous si elle a déjà des retours.' },
+    { sel: '.drawer #dprint', wait: 500, t: '3. Préparer le colis', x: 'Imprimez le bon de préparation : il liste les articles, tailles et couleurs à mettre dans le colis, et le montant à encaisser.' },
+    { sel: function () { return $('.drawer #dsend') || $('.drawer #dst'); }, wait: 500, t: '4. Envoyer au livreur', x: 'Quand le transporteur est relié, un bouton envoie le colis directement chez lui et le numéro de suivi s\'affiche ici. Sinon, changez simplement le statut en « Expédiée ».' },
+    { sel: '.drawer #dst', wait: 500, t: '5. Livrée ou retournée', x: 'Quand le colis est livré, passez la commande en <b>Livrée</b>. S\'il revient, choisissez <b>Retournée</b> : les articles retournent automatiquement dans le stock.' },
+    { sel: '.drawer #dsave', wait: 500, t: 'Enregistrer', x: 'N\'oubliez pas d\'enregistrer après chaque modification.' },
+    { go: function () { closeOv(); }, sel: '#onew', t: 'Commande par Instagram ou WhatsApp', x: 'Une cliente commande en message ? Créez la commande ici : le stock et vos statistiques restent justes.' },
+    { sel: '#call', wait: 700, t: 'Plusieurs commandes à la fois', x: 'Cochez plusieurs commandes pour changer leur statut, imprimer tous les bons ou tout envoyer au livreur en une fois.' },
+    { sel: '#exp', t: 'Exporter', x: 'Télécharge toutes vos commandes dans un fichier Excel, pour votre comptabilité.' }
+  ]; } },
+  produit: { n: 'Ajouter un produit, ses couleurs et ses tailles', d: 'Créer une fiche produit complète : photos, prix, coloris, tailles et stock.', admin: 1, steps: function () { return [
+    { go: function () { goto('products'); }, sel: '#padd', t: 'Nouveau produit', x: 'Cliquez ici pour ajouter un article. Pour modifier un article existant, cliquez simplement sur sa photo.' },
+    { go: function () { if (!$('.ov')) $('#padd').click(); }, sel: '.drawer #pn', wait: 3000, t: 'Le nom', x: 'Le nom affiché sur le site, par exemple « Robe longue en satin ».' },
+    { sel: '.drawer #pc', t: 'La catégorie', x: 'Choisissez dans quel rayon ranger l\'article (Robes, Ensembles…).' },
+    { sel: '.drawer #pp', t: 'Le prix', x: 'Le prix de vente en dinars. Pour une promotion, mettez l\'ancien prix dans la case d\'à côté : il apparaîtra barré.' },
+    { sel: '.drawer #pb', t: 'Le badge (facultatif)', x: 'Une petite étiquette sur la photo : « Nouveauté », « -20 % », « Dernières pièces ».' },
+    { sel: '.drawer #pd', t: 'La description', x: 'Deux ou trois phrases : la matière, la coupe, comment la porter.' },
+    { sel: '.drawer .pal', t: 'La couleur', x: 'Cliquez sur la couleur de l\'article dans le nuancier. Elle n\'y est pas ? « + Nouvelle couleur » vous laisse la nommer et choisir sa teinte.' },
+    { sel: '.drawer .imgs', t: 'Les photos', x: 'Cliquez sur le + pour ajouter les photos de cette couleur. Elles sont recadrées automatiquement au même format. La première photo est celle affichée sur le site.' },
+    { sel: '.drawer .colbox .chips', t: 'Les tailles et le stock', x: 'Cliquez sur un modèle (par exemple « Du 38 au 46 ») pour ajouter toutes les tailles d\'un coup, ou « + Une taille » pour une seule. Indiquez ensuite combien de pièces vous avez dans chaque taille.' },
+    { sel: '.drawer #cadd', t: 'Une autre couleur', x: 'Le même article existe en plusieurs coloris ? Ajoutez une couleur : elle aura ses propres photos et son propre stock.' },
+    { sel: '.drawer #pa', t: 'Visible sur le site', x: 'Décochez pour préparer un produit sans le montrer aux clientes, ou pour le retirer temporairement.' },
+    { sel: '.drawer #psave', t: 'Enregistrer', x: 'Le produit apparaît immédiatement sur le site. Dans une fiche existante, le bouton « Dupliquer » crée une copie pour gagner du temps.' },
+    { go: function () { closeOv(); }, sel: '.pgrid', t: 'Changer l\'ordre', x: 'Faites glisser une photo pour changer l\'ordre des produits sur le site : mettez vos nouveautés en premier.' }
+  ]; } },
+  stock: { n: 'Gérer le stock', d: 'Voir ce qu\'il reste et corriger les quantités de toutes les tailles d\'un produit.', admin: 1, steps: function () { return [
+    { go: function () { goto('stock'); }, sel: '.kpis', t: 'Votre stock en un coup d\'œil', x: 'Le nombre de pièces en stock, les produits à réapprovisionner et ceux qui sont épuisés.' },
+    { sel: '.sbar', t: 'Chercher et filtrer', x: 'Cherchez un produit ou une couleur, ou affichez seulement ce qu\'il faut réapprovisionner.' },
+    { sel: '.scard', t: 'Un produit', x: 'Chaque carte montre le total et le détail par couleur. La bordure est verte quand tout va bien, orange quand une taille manque, rouge quand tout est épuisé.' },
+    { go: function () { if (!$('.modal')) $('.scard').click(); }, sel: '.modal .stile', wait: 1500, t: 'Modifier une taille', x: 'Utilisez − et + ou tapez directement la quantité. La case devient rouge quand la taille est épuisée.' },
+    { sel: '.modal .sch .chips', t: 'Aller plus vite', x: '« +1 partout » ajoute une pièce à toutes les tailles de la couleur, « Tout à 0 » la met en rupture.' },
+    { sel: '.modal .mf', t: 'Enregistrer', x: 'Enregistrez pour mettre le site à jour. Bon à savoir : le stock baisse tout seul à chaque commande et remonte si une commande est annulée ou retournée.' }
+  ]; } },
+  categories: { n: 'Catégories, couleurs et tailles', d: 'Organiser les rayons de la boutique, leurs images et votre nuancier.', admin: 1, steps: function () { return [
+    { go: function () { goto('cats'); }, sel: '.ccard', t: 'Une catégorie', x: 'Chaque rayon de la boutique a sa carte. Vous pouvez changer son nom directement.' },
+    { sel: '.ccard .cact', t: 'Son image', x: 'Choisissez l\'image qui représente le rayon sur le site. Sans image, la photo d\'un produit est utilisée automatiquement.' },
+    { sel: '.ccard .sw2', t: 'Visible ou masquée', x: 'Masquez un rayon hors saison sans rien supprimer.' },
+    { sel: '.ccard .mv', t: 'L\'ordre', x: 'Les flèches (ou un glisser-déposer) changent l\'ordre d\'affichage sur le site.' },
+    { sel: '#csave', t: 'Enregistrer', x: 'Vos changements sont appliqués au site quand vous enregistrez.' },
+    { sel: '#opts .pal', t: 'Votre nuancier', x: 'Les couleurs proposées quand vous créez un produit. Ajoutez vos coloris, retirez ceux que vous ne vendez pas.' }
+  ]; } }
+};
+function guideMenu(welcome) {
+  if ($('.tour')) return;
+  var ov = document.createElement('div'); ov.className = 'ov mid'; document.body.appendChild(ov);
+  var keys = Object.keys(TOURS).filter(function (k) { return !TOURS[k].admin || ME.role === 'admin'; });
+  ov.innerHTML = '<div class="modal" style="width:min(560px,100%)"><div class="mh"><div><small>' + (welcome ? 'Bienvenue ' + h(ME.name || '') : 'Aide') + '</small><h2>' + (welcome ? 'On vous montre comment ça marche ?' : 'Visites guidées') + '</h2></div><button class="x" id="gx">×</button></div><div class="mb">' + (welcome ? '<p class="muted">Une visite guidée vous montre où cliquer, étape par étape. Vous pouvez la passer à tout moment et la retrouver dans le menu.</p>' : '') +
+    keys.map(function (k) { var done = false; try { done = localStorage['zmTour_' + k] === '1'; } catch (e) {} return '<button class="gitem" data-k="' + k + '"><span><b>' + TOURS[k].n + '</b><small>' + TOURS[k].d + '</small></span>' + (done ? '<span class="pill ok">Vue</span>' : '<span class="pill">' + TOURS[k].steps().length + ' étapes</span>') + '</button>'; }).join('') + '</div><div class="mf"><button class="btn ghost" id="gl">' + (welcome ? 'Plus tard' : 'Fermer') + '</button></div></div>';
+  function close() { ov.remove(); try { localStorage.zmWelcome = '1'; } catch (e) {} }
+  $('#gx', ov).onclick = $('#gl', ov).onclick = close; ov.onclick = function (e) { if (e.target === ov) close(); };
+  $$('.gitem', ov).forEach(function (b) { b.onclick = function () { close(); $('#side').classList.remove('open'); tour(TOURS[b.dataset.k].steps(), b.dataset.k); }; });
+}
+
 // ---------------------------------------------------------------- clientes
 VIEWS.customers = function (v, q) {
   title('Clientes');
@@ -226,11 +490,12 @@ VIEWS.customers = function (v, q) {
     v.innerHTML = '<div class="bar"><input class="inp" id="cq" placeholder="Nom ou téléphone" value="' + h(q || '') + '"></div>' +
       (j.rows.length ? '<div class="tw"><table class="t"><tr><th>Cliente</th><th class="num">Commandes</th><th class="num">Livrées</th><th class="num">Retours</th><th class="num">Achats livrés</th><th>Dernière</th><th>Fiabilité</th>' + (ME.role === 'admin' ? '<th></th>' : '') + '</tr>' + j.rows.map(function (c) {
         var risk = c.bl ? '<span class="pill bad">Liste noire</span>' : (+c.r >= 2 ? '<span class="pill bad">Risquée</span>' : (+c.r === 1 ? '<span class="pill warn">À surveiller</span>' : (+c.d ? '<span class="pill ok">Fiable</span>' : '<span class="pill">Nouvelle</span>')));
-        return '<tr><td><b>' + h(c.name) + '</b><br><span class="small muted">' + h(c.tel) + ' · wilaya ' + c.wilaya + '</span></td><td class="num">' + c.n + '</td><td class="num">' + (+c.d || 0) + '</td><td class="num">' + (+c.r || 0) + '</td><td class="num">' + da(c.ca) + '</td><td class="small">' + dt(c.last) + '</td><td>' + risk + '</td>' +
-          (ME.role === 'admin' ? '<td><button class="btn ghost sm" data-bl="' + h(c.tel) + '" data-rm="' + (c.bl ? 1 : 0) + '">' + (c.bl ? 'Débloquer' : 'Bloquer') + '</button></td>' : '') + '</tr>';
+        var fin = (+c.d || 0) + (+c.r || 0); return '<tr class="cl" data-tel="' + h(c.tel) + '"><td><b>' + h(c.name) + '</b><br><span class="small muted">' + h(c.tel) + ' · wilaya ' + c.wilaya + '</span></td><td class="num">' + c.n + (+c.open ? '<br><span class="small muted">' + c.open + ' en cours</span>' : '') + '</td><td class="num">' + (+c.d || 0) + '</td><td class="num">' + (+c.r || 0) + (fin && +c.r ? '<br><span class="small" style="color:var(--red)">' + Math.round(100 * c.r / fin) + ' %</span>' : '') + '</td><td class="num">' + da(c.ca) + '</td><td class="small">' + dt(c.last) + '</td><td>' + risk + '</td>' +
+          (ME.role === 'admin' ? '<td onclick="event.stopPropagation()"><button class="btn ghost sm" data-bl="' + h(c.tel) + '" data-rm="' + (c.bl ? 1 : 0) + '">' + (c.bl ? 'Débloquer' : 'Bloquer') + '</button></td>' : '') + '</tr>';
       }).join('') + '</table></div>' : '<div class="card empty">Les clientes apparaîtront ici après les premières commandes.</div>') +
-      '<p class="small muted" style="margin-top:12px">Une cliente en liste noire ne peut plus commander sur le site (utile après plusieurs colis refusés).</p>';
+      '<p class="small muted" style="margin-top:12px">Cliquez sur une cliente pour voir toutes ses commandes. Une cliente en liste noire ne peut plus commander sur le site (utile après plusieurs colis refusés).</p>';
     var t; $('#cq').oninput = function () { clearTimeout(t); var val = this.value; t = setTimeout(function () { VIEWS.customers(v, val); }, 400); };
+    $$('tr[data-tel]', v).forEach(function (tr) { tr.onclick = function () { customerDrawer(j.rows.filter(function (c) { return c.tel === tr.dataset.tel; })[0], function () { VIEWS.customers(v, q); }); }; });
     $$('[data-bl]', v).forEach(function (b) { b.onclick = function () { var rm = b.dataset.rm === '1'; var why = rm ? '' : prompt('Raison du blocage'); if (!rm && why === null) return; api('blacklist', { tel: b.dataset.bl, reason: why, remove: rm }).then(function () { VIEWS.customers(v, q); }); }; });
   }).catch(function () {});
 };
@@ -247,7 +512,15 @@ VIEWS.products = function (v) {
       var media = /\.(jpe?g|png|webp)$/i.test(p.img) ? '<img loading="lazy" src="' + img(p.img) + '">' : '';
       return '<div class="pcard' + (+p.active ? '' : ' off') + '" data-id="' + h(p.id) + '" data-c="' + h(p.cat) + '"><div class="im">' + media + '<span class="tagv">' + (+p.active ? '' : '<span class="pill">Masqué</span> ') + (p.video ? '<span class="pill">Vidéo</span>' : '') + '</span></div><div class="bd2"><h3>' + h(p.name) + '</h3><div class="m"><span>' + (+p.price ? da(p.price) : 'Prix sur demande') + '</span><span>' + (+p.stock > 0 ? p.stock + ' en stock' : '<b style="color:var(--red)">Épuisé</b>') + '</span></div><div class="m"><span>' + h(cn[p.cat] || '') + '</span><span>' + p.sold + ' vendus</span></div></div></div>';
     }).join('') + '</div>';
-    $$('.pcard', v).forEach(function (c) { c.onclick = function () { productEditor(c.dataset.id); }; });
+    $$('.pcard', v).forEach(function (c) {
+      c.onclick = function () { productEditor(c.dataset.id); };
+      c.draggable = true;
+      c.ondragstart = function (e) { e.dataTransfer.setData('text/plain', c.dataset.id); c.classList.add('drag'); };
+      c.ondragend = function () { c.classList.remove('drag'); $$('.pcard.over', v).forEach(function (x) { x.classList.remove('over'); }); };
+      c.ondragover = function (e) { e.preventDefault(); c.classList.add('over'); }; c.ondragleave = function () { c.classList.remove('over'); };
+      c.ondrop = function (e) { e.preventDefault(); var src = $('.pcard[data-id="' + e.dataTransfer.getData('text/plain') + '"]', v); if (!src || src === c) return; var g = c.parentNode, all = $$('.pcard', g); if (all.indexOf(src) < all.indexOf(c)) g.insertBefore(src, c.nextSibling); else g.insertBefore(src, c); api('products_order', { ids: $$('.pcard', g).map(function (x) { return x.dataset.id; }) }).then(function () { toast('Ordre des produits enregistré'); }).catch(function () {}); };
+    });
+    v.insertAdjacentHTML('beforeend', '<p class="small muted" style="margin-top:14px">Faites glisser une photo pour changer l\'ordre des produits sur le site.</p>');
     $$('#pf button').forEach(function (b) { b.onclick = function () { $$('#pf button').forEach(function (x) { x.classList.toggle('on', x === b); }); $$('.pcard', v).forEach(function (c) { c.style.display = !b.dataset.c || c.dataset.c === b.dataset.c ? '' : 'none'; }); }; });
   }).catch(function () {});
 };
@@ -267,7 +540,7 @@ function newColorDialog(done) {
   $('#ncs', ov).onclick = function () { var n = $('#ncn', ov).value.trim(); if (!n) return toast('Donnez un nom à la couleur', 1); if (!pick) return toast('Choisissez une teinte', 1);
     PALETTE = PALETTE.filter(function (c) { return c.n.toLowerCase() !== n.toLowerCase(); }); PALETTE.push({ n: n, hex: pick }); saveOpts().then(function () { ov.remove(); toast('Couleur « ' + n + ' » ajoutée'); done && done({ n: n, hex: pick }); }); };
 }
-function upload(file) { var f = new FormData(); f.append('f', file); return api('upload', f); }
+function upload(file, fit) { var f = new FormData(); f.append('f', file); return api('upload', f, fit ? 'fit=p' : ''); }
 function productEditor(id) {
   var ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = '<div class="drawer"><div class="empty">Chargement…</div></div>'; document.body.appendChild(ov);
   var P;
@@ -294,7 +567,7 @@ function productEditor(id) {
           '<table class="sz"><tr><th>Taille</th><th>Stock</th><th>Prix spécial (facultatif)</th><th></th></tr>' + (c.sizes || []).map(function (s, si) { return '<tr data-si="' + si + '"><td><input class="inp ss" value="' + h(s.size) + '"></td><td><input class="inp sst" type="number" min="0" value="' + (+s.stock || 0) + '"></td><td><input class="inp ssp" type="number" value="' + (s.price == null ? '' : s.price) + '"></td><td><button class="btn red sm sdel">×</button></td></tr>'; }).join('') + '</table>' +
           '<div class="chips" style="margin-top:8px"><button class="sadd">+ Une taille</button>' + Object.keys(PRESETS).map(function (k) { return '<button class="spre" data-k="' + h(k) + '">' + h(k) + '</button>'; }).join('') + (c.sizes.length ? '<button class="ssave">Enregistrer ces tailles comme modèle</button>' : '') + '</div>' + (ci > 0 ? '' : '') + '</div>';
       }).join('') + '<button class="btn ghost" id="cadd">+ Ajouter une couleur</button>' +
-      '<div class="acts" style="margin-top:22px"><button class="btn ox" id="psave">Enregistrer le produit</button>' + (P.id ? '<button class="btn red" id="pdel" style="margin-left:auto">Supprimer</button>' : '') + '</div>';
+      '<div class="acts" style="margin-top:22px"><button class="btn ox" id="psave">Enregistrer le produit</button>' + (P.id ? '<button class="btn ghost" id="pdup">Dupliquer</button><button class="btn red" id="pdel" style="margin-left:auto">Supprimer</button>' : '') + '</div>';
     $('#px', d).onclick = close;
     function read() {
       P.name = $('#pn', d).value; P.cat = $('#pc', d).value; P.badge = $('#pb', d).value; P.price = $('#pp', d).value; P.old_price = $('#po', d).value; P.descr = $('#pd', d).value; P.video = $('#pv', d).value; P.active = $('#pa', d).checked ? 1 : 0; P.gt = $('#pg', d).checked ? 1 : 0;
@@ -312,10 +585,11 @@ function productEditor(id) {
       $$('.spre', b).forEach(function (x) { x.onclick = function () { read(); var have = c.sizes.map(function (s) { return s.size; }); PRESETS[x.dataset.k].forEach(function (s) { if (have.indexOf(s) < 0) c.sizes.push({ size: s, stock: 1, price: '' }); }); draw(); }; });
       $$('.sdel', b).forEach(function (x) { x.onclick = function () { read(); c.sizes.splice(+x.closest('tr').dataset.si, 1); draw(); }; });
       $$('.idel', b).forEach(function (x) { x.onclick = function () { read(); c.imgs.splice(+x.dataset.ii, 1); draw(); }; });
-      $('.iadd', b).onchange = function () { read(); var files = [].slice.call(this.files); toast('Envoi de ' + files.length + ' photo(s)…'); files.reduce(function (p, f) { return p.then(function () { return upload(f).then(function (j) { c.imgs.push(j.url); }); }); }, Promise.resolve()).then(function () { toast('Photos ajoutées'); draw(); }).catch(function () { draw(); }); };
+      $('.iadd', b).onchange = function () { read(); var files = [].slice.call(this.files); toast('Envoi de ' + files.length + ' photo(s)…'); files.reduce(function (p, f) { return p.then(function () { return upload(f, 1).then(function (j) { c.imgs.push(j.url); }); }); }, Promise.resolve()).then(function () { toast('Photos ajoutées'); draw(); }).catch(function () { draw(); }); };
     });
     $('#pvf', d).onchange = function () { read(); var f = this.files[0]; if (!f) return; toast('Envoi de la vidéo…'); upload(f).then(function (j) { P.video = j.url; toast('Vidéo ajoutée'); draw(); }).catch(function () {}); };
     $('#psave', d).onclick = function () { read(); api('product_save', { product: P }).then(function (j) { P = j.product; toast('Produit enregistré'); draw(); }).catch(function () {}); };
+    if ($('#pdup', d)) $('#pdup', d).onclick = function () { read(); P = JSON.parse(JSON.stringify(P)); delete P.id; P.name = P.name + ' (copie)'; P.active = 0; P.colors.forEach(function (c) { delete c.id; c.sizes.forEach(function (x) { delete x.ref; delete x.id; x.stock = 0; }); }); toast('Copie prête : changez le nom, les photos et le stock, puis enregistrez'); draw(); d.scrollTop = 0; };
     if ($('#pdel', d)) $('#pdel', d).onclick = function () { if (confirm('Supprimer « ' + P.name + ' » ? Les commandes passées restent dans l\'historique.')) api('product_delete', { id: P.id }).then(close); };
   }
 }

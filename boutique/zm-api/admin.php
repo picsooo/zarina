@@ -34,7 +34,7 @@ if (empty($_SESSION['uid'])) fail('Non connecté', 401);
 $ME = $_SESSION['user'];
 $ROLE = $_SESSION['role'];
 // La confirmatrice ne voit que les commandes et les clientes
-$CONF_OK = ['me', 'orders', 'order', 'order_save', 'order_call', 'orders_bulk', 'customers', 'password', 'carrier_send', 'export', 'yal_centers', 'yal_communes'];
+$CONF_OK = ['me', 'orders', 'order', 'order_save', 'order_call', 'orders_bulk', 'customers', 'password', 'carrier_send', 'export', 'yal_centers', 'yal_communes', 'stock_overview', 'order_create', 'customer', 'todo'];
 if ($ROLE !== 'admin' && !in_array($a, $CONF_OK, true)) fail('Accès réservé à l\'administrateur', 403);
 
 $J = fn($v) => json_encode($v, JSON_UNESCAPED_UNICODE);
@@ -53,6 +53,8 @@ function order_full(PDO $pdo, int $id): ?array {
     $o['client'] = $s->fetch();
     $s = $pdo->prepare('SELECT reason FROM zm_blacklist WHERE tel=?'); $s->execute([$o['tel']]);
     $o['blacklisted'] = $s->fetchColumn() ?: null;
+    $s = $pdo->prepare('SELECT name FROM zm_wilayas WHERE code=?'); $s->execute([$o['wilaya']]);
+    $o['wname'] = (string)($s->fetchColumn() ?: '');
     return $o;
 }
 
@@ -92,8 +94,24 @@ switch ($a) {
 case 'me': {
     $s = settings();
     $new = (int)$pdo->query("SELECT COUNT(*) FROM zm_orders WHERE status='new'")->fetchColumn();
-    json_out(['ok' => true, 'user' => $ME, 'name' => $_SESSION['name'] ?? $ME, 'role' => $ROLE, 'new' => $new, 'shop' => $s['shop_name'] ?? 'Zarina',
+    json_out(['ok' => true, 'user' => $ME, 'name' => $_SESSION['name'] ?? $ME, 'role' => $ROLE, 'new' => $new, 'lastId' => (int)$pdo->query('SELECT COALESCE(MAX(id),0) FROM zm_orders')->fetchColumn(), 'shop' => $s['shop_name'] ?? 'Zarina',
         'statuses' => ZM_STATUS_FR, 'carrier' => carrier_cfg()['provider'], 'carrierName' => carrier_name(carrier_cfg()['provider']), 'maquette' => !empty($s['maquette'])]);
+}
+
+case 'todo': {
+    $c = fn(string $q) => (int)$pdo->query($q)->fetchColumn();
+    $low = (int)(settings()['low_stock'] ?? 1);
+    json_out(['ok' => true,
+        'new' => $c("SELECT COUNT(*) FROM zm_orders WHERE status='new'"),
+        'recall' => $c("SELECT COUNT(*) FROM zm_orders WHERE status IN ('noanswer','postponed')"),
+        'toship' => $c("SELECT COUNT(*) FROM zm_orders WHERE status='confirmed'"),
+        'transit' => $c("SELECT COUNT(*) FROM zm_orders WHERE status='shipped'"),
+        'late' => $c("SELECT COUNT(*) FROM zm_orders WHERE status='new' AND created<" . (time() - 86400)),
+        'out' => $c("SELECT COUNT(*) FROM zm_products p WHERE p.active=1 AND COALESCE((SELECT SUM(stock) FROM zm_variants v WHERE v.product_id=p.id),0)=0"),
+        'lowv' => $c("SELECT COUNT(*) FROM zm_variants v JOIN zm_products p ON p.id=v.product_id WHERE p.active=1 AND v.stock<=$low"),
+        'noprice' => $c("SELECT COUNT(*) FROM zm_products WHERE active=1 AND price=0"),
+        'nophoto' => $c("SELECT COUNT(*) FROM zm_products p WHERE p.active=1 AND NOT EXISTS (SELECT 1 FROM zm_colors c WHERE c.product_id=p.id AND c.imgs LIKE '%.%')"),
+    ]);
 }
 
 // ---------------------------------------------------------------- Tableau de bord & statistiques
@@ -181,6 +199,71 @@ case 'order_save': {
         zm_log($ME, "Commande {$o['num']} → " . (ZM_STATUS_FR[$b['status']] ?? $b['status']));
     }
     json_out(['ok' => true, 'order' => order_full($pdo, (int)$o['id'])]);
+}
+case 'order_create': {
+    // Commande saisie à la main (Instagram, WhatsApp, téléphone) : même stock, mêmes statistiques
+    $name = mb_substr(trim((string)($b['name'] ?? '')), 0, 120);
+    $tel = norm_tel((string)($b['tel'] ?? '')); $tel2 = norm_tel((string)($b['tel2'] ?? ''));
+    $w = (int)($b['wilaya'] ?? 0); $mode = (string)($b['mode'] ?? '');
+    $commune = mb_substr(trim((string)($b['commune'] ?? '')), 0, 100); $addr = mb_substr(trim((string)($b['addr'] ?? '')), 0, 255);
+    $items = (array)($b['items'] ?? []);
+    if ($name === '') fail('Indiquez le nom de la cliente');
+    if (!preg_match('/^0[5-7]\d{8}$/', $tel)) fail('Numéro de téléphone invalide (10 chiffres, ex. 0661234567)');
+    if ($w < 1 || $w > 58) fail('Choisissez la wilaya');
+    if (!in_array($mode, ['home', 'desk'], true)) fail('Choisissez le mode de livraison');
+    if (!$items) fail('Ajoutez au moins un article');
+    $ship = ($b['shipping'] ?? '') !== '' ? max(0, (int)$b['shipping']) : (ship_price($w, $mode) ?? 0);
+    $disc = max(0, (int)($b['discount'] ?? 0));
+    $status = ($b['status'] ?? '') === 'new' ? 'new' : 'confirmed';
+    $src = substr(preg_replace('/[^a-z0-9_.-]/', '', strtolower((string)($b['src'] ?? 'instagram'))) ?: 'direct', 0, 40);
+    $inTx = false;
+    try {
+        if (is_mysql()) $pdo->beginTransaction(); else $pdo->exec('BEGIN IMMEDIATE');
+        $inTx = true;
+        $get = $pdo->prepare('SELECT v.*, p.name pname, p.price pprice, c.name cname FROM zm_variants v JOIN zm_products p ON p.id=v.product_id LEFT JOIN zm_colors c ON c.id=v.color_id WHERE v.ref=?');
+        $dec = $pdo->prepare('UPDATE zm_variants SET stock=stock-? WHERE ref=? AND stock>=?');
+        $lines = []; $sub = 0;
+        foreach ($items as $it) {
+            $q = max(1, min(50, (int)($it['q'] ?? 1)));
+            $get->execute([(string)($it['ref'] ?? '')]); $v = $get->fetch();
+            if (!$v) throw new RuntimeException('Article introuvable');
+            $price = ($it['price'] ?? '') !== '' ? max(0, (int)$it['price']) : ($v['price'] !== null ? (int)$v['price'] : (int)$v['pprice']);
+            if ($price <= 0) throw new RuntimeException($v['pname'] . ' : indiquez un prix');
+            $dec->execute([$q, $v['ref'], $q]);
+            if ($dec->rowCount() !== 1) throw new RuntimeException('Plus assez de stock : ' . $v['pname'] . ' ' . $v['cname'] . ' taille ' . $v['size']);
+            $sub += $price * $q;
+            $lines[] = [$v['product_id'], $v['ref'], $v['pname'], (string)$v['cname'], $v['size'], $q, $price, $price * $q];
+        }
+        $disc = min($disc, $sub); $total = $sub - $disc + $ship;
+        $pre = preg_replace('/[^A-Z0-9]/', '', strtoupper((string)(settings()['order_prefix'] ?? 'ZM'))) ?: 'ZM';
+        $chk = $pdo->prepare('SELECT 1 FROM zm_orders WHERE num=?');
+        do { $num = $pre . random_int(10000, 99999); $chk->execute([$num]); } while ($chk->fetch());
+        $flags = [];
+        if ((int)$one('SELECT COUNT(*) n FROM zm_orders WHERE tel=? AND created>?', [$tel, time() - 86400])['n'] > 0) $flags[] = 'doublon';
+        if ((int)$one("SELECT COUNT(*) n FROM zm_orders WHERE tel=? AND status='returned'", [$tel])['n'] > 0) $flags[] = 'retours';
+        $now = time();
+        $hist = [['s' => 'new', 't' => $now, 'u' => $ME, 'x' => 'Saisie manuelle']];
+        if ($status === 'confirmed') $hist[] = ['s' => 'confirmed', 't' => $now, 'u' => $ME];
+        $pdo->prepare('INSERT INTO zm_orders (num,created,updated,status,name,tel,tel2,wilaya,commune,addr,mode,pay,note,admin_note,subtotal,discount,coupon,shipping,total,history,calls,src,utm,carrier,tracking,label,carrier_status,ip,flags) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,\'\',\'\',\'\',\'\',\'\',?)')
+            ->execute([$num, $now, $now, $status, $name, $tel, $tel2, $w, $commune, $addr, $mode, 'cod', '', mb_substr(trim((string)($b['admin_note'] ?? '')), 0, 600), $sub, $disc, null, $ship, $total, json_encode($hist, JSON_UNESCAPED_UNICODE), $src, '{"manual":"1"}', implode(',', $flags)]);
+        $oid = (int)$pdo->lastInsertId();
+        $ins = $pdo->prepare('INSERT INTO zm_order_items (order_id,product_id,ref,name,color,size,qty,price,total) VALUES (?,?,?,?,?,?,?,?,?)');
+        foreach ($lines as $l) $ins->execute([$oid, ...$l]);
+        if (is_mysql()) $pdo->commit(); else $pdo->exec('COMMIT');
+        $inTx = false;
+    } catch (Throwable $e) {
+        if ($inTx) { try { if (is_mysql()) $pdo->rollBack(); else $pdo->exec('ROLLBACK'); } catch (Throwable $x) {} }
+        fail($e instanceof RuntimeException ? $e->getMessage() : 'Enregistrement impossible, réessayez.', 409);
+    }
+    zm_log($ME, 'Commande saisie à la main : ' . $num);
+    json_out(['ok' => true, 'id' => $oid, 'num' => $num]);
+}
+case 'customer': {
+    $tel = norm_tel((string)($_GET['tel'] ?? ''));
+    $rows = $all('SELECT o.id,o.num,o.created,o.status,o.total,o.wilaya,o.commune,o.tracking,(SELECT SUM(qty) FROM zm_order_items i WHERE i.order_id=o.id) items, w.name wname FROM zm_orders o LEFT JOIN zm_wilayas w ON w.code=o.wilaya WHERE o.tel=? ORDER BY o.created DESC LIMIT 100', [$tel]);
+    $its = $all('SELECT i.name, SUM(i.qty) q FROM zm_order_items i JOIN zm_orders o ON o.id=i.order_id WHERE o.tel=? GROUP BY i.name ORDER BY q DESC LIMIT 8', [$tel]);
+    $bl = $one('SELECT reason FROM zm_blacklist WHERE tel=?', [$tel]);
+    json_out(['ok' => true, 'rows' => $rows, 'items' => $its, 'bl' => $bl ? $bl['reason'] : null]);
 }
 case 'order_call': {
     $o = order_full($pdo, (int)($b['id'] ?? 0));
@@ -370,16 +453,17 @@ case 'products_order': { $up = $pdo->prepare('UPDATE zm_products SET sort=? WHER
 case 'stock_overview': {
     $ps = []; $cn = [];
     foreach ($all('SELECT id,name FROM zm_categories') as $c) $cn[$c['id']] = $c['name'];
-    foreach ($all('SELECT id,name,cat,active FROM zm_products ORDER BY sort, created DESC') as $p) $ps[$p['id']] = ['id' => $p['id'], 'name' => $p['name'], 'cat' => $p['cat'], 'catn' => $cn[$p['cat']] ?? '', 'active' => (int)$p['active'], 'img' => '', 'colors' => []];
+    foreach ($all('SELECT id,name,cat,active,price FROM zm_products ORDER BY sort, created DESC') as $p) $ps[$p['id']] = ['id' => $p['id'], 'name' => $p['name'], 'price' => (int)$p['price'], 'cat' => $p['cat'], 'catn' => $cn[$p['cat']] ?? '', 'active' => (int)$p['active'], 'img' => '', 'colors' => []];
     foreach ($all('SELECT * FROM zm_colors ORDER BY sort,id') as $c) {
         if (!isset($ps[$c['product_id']])) continue;
         $im = jd($c['imgs'])[0] ?? '';
         if ($ps[$c['product_id']]['img'] === '') $ps[$c['product_id']]['img'] = $im;
         $ps[$c['product_id']]['colors'][$c['id']] = ['name' => $c['name'], 'hex' => $c['hex'], 'img' => $im, 'sizes' => []];
     }
-    foreach ($all('SELECT * FROM zm_variants ORDER BY sort,id') as $v) if (isset($ps[$v['product_id']]['colors'][$v['color_id']])) $ps[$v['product_id']]['colors'][$v['color_id']]['sizes'][] = ['ref' => $v['ref'], 'size' => $v['size'], 'stock' => max(0, (int)$v['stock'])];
+    foreach ($all('SELECT * FROM zm_variants ORDER BY sort,id') as $v) if (isset($ps[$v['product_id']]['colors'][$v['color_id']])) $ps[$v['product_id']]['colors'][$v['color_id']]['sizes'][] = ['ref' => $v['ref'], 'size' => $v['size'], 'stock' => max(0, (int)$v['stock']), 'price' => $v['price'] === null ? null : (int)$v['price']];
     foreach ($ps as &$p) $p['colors'] = array_values($p['colors']);
-    json_out(['ok' => true, 'rows' => array_values($ps), 'low' => (int)(settings()['low_stock'] ?? 1)]);
+    $sh = []; foreach (shipping_table() as $code => $wv) $sh[$code] = [$wv['n'], $wv['home'], $wv['desk']];
+    json_out(['ok' => true, 'rows' => array_values($ps), 'low' => (int)(settings()['low_stock'] ?? 1), 'ship' => $sh]);
 }
 case 'stock_save': { $up = $pdo->prepare('UPDATE zm_variants SET stock=? WHERE ref=?'); foreach ((array)($b['rows'] ?? []) as $r) $up->execute([max(0, (int)$r['stock']), (string)$r['ref']]); zm_log($ME, 'Stock modifié' . (!empty($b['name']) ? ' : ' . mb_substr((string)$b['name'], 0, 80) : '') . ' (' . count((array)($b['rows'] ?? [])) . ' taille(s))'); json_out(['ok' => true]); }
 case 'upload': {
@@ -396,10 +480,23 @@ case 'upload': {
     if (str_starts_with($mime, 'image') && $ext !== 'webp' && function_exists('imagecreatefromstring')) {
         // redimensionne les grandes photos (1400 px max) pour un site rapide
         $im = @imagecreatefromstring((string)file_get_contents($f['tmp_name']));
+        if ($im && $ext === 'jpg' && function_exists('exif_read_data')) {
+            // photos de téléphone : on remet l'image dans le bon sens
+            $ex = @exif_read_data($f['tmp_name']); $or = (int)($ex['Orientation'] ?? 1);
+            $rot = [3 => 180, 6 => -90, 8 => 90][$or] ?? 0;
+            if ($rot) { $r2 = imagerotate($im, $rot, 0); if ($r2) $im = $r2; }
+        }
         if ($im) {
-            $w = imagesx($im); $h = imagesy($im); $sc = min(1, 1400 / max($w, $h));
+            $w = imagesx($im); $h = imagesy($im); $sx = 0; $sy = 0;
+            if (($_GET['fit'] ?? '') === 'p') {
+                // photos produit : même format portrait 3:4 pour une grille régulière (on garde le haut, là où est le visage)
+                $r = 3 / 4;
+                if ($w / $h > $r * 1.02) { $nw = (int)round($h * $r); $sx = (int)(($w - $nw) / 2); $w = $nw; }
+                elseif ($w / $h < $r * 0.98) { $nh = (int)round($w / $r); $sy = (int)(($h - $nh) * 0.15); $h = $nh; }
+            }
+            $sc = min(1, 1400 / max($w, $h));
             $dst = imagecreatetruecolor((int)($w * $sc), (int)($h * $sc));
-            imagecopyresampled($dst, $im, 0, 0, 0, 0, (int)($w * $sc), (int)($h * $sc), $w, $h);
+            imagecopyresampled($dst, $im, 0, 0, $sx, $sy, (int)($w * $sc), (int)($h * $sc), $w, $h);
             $name = preg_replace('/\.\w+$/', '.jpg', $name);
             imagejpeg($dst, "$dir/$name", 84);
             json_out(['ok' => true, 'url' => 'uploads/' . date('Y-m') . '/' . $name]);
@@ -451,7 +548,7 @@ case 'customers': {
     $q = trim((string)($_GET['q'] ?? ''));
     $w = $q !== '' ? 'WHERE name LIKE ? OR tel LIKE ?' : '';
     $p = $q !== '' ? ["%$q%", '%' . norm_tel($q) . '%'] : [];
-    $rows = $all("SELECT tel, MAX(name) name, COUNT(*) n, SUM(status='delivered') d, SUM(status='returned') r, SUM(status='cancelled') c, SUM(CASE WHEN status='delivered' THEN total ELSE 0 END) ca, MAX(created) last, MAX(wilaya) wilaya FROM zm_orders $w GROUP BY tel ORDER BY last DESC LIMIT 300", $p);
+    $rows = $all("SELECT tel, MAX(name) name, COUNT(*) n, SUM(status='delivered') d, SUM(status='returned') r, SUM(status='cancelled') c, SUM(CASE WHEN status='delivered' THEN total ELSE 0 END) ca, SUM(status IN ('new','confirmed','noanswer','postponed','shipped')) open, MAX(created) last, MAX(wilaya) wilaya FROM zm_orders $w GROUP BY tel ORDER BY last DESC LIMIT 300", $p);
     $bl = []; foreach ($pdo->query('SELECT * FROM zm_blacklist') as $r) $bl[$r['tel']] = $r['reason'];
     foreach ($rows as &$r) $r['bl'] = $bl[$r['tel']] ?? null;
     json_out(['ok' => true, 'rows' => $rows, 'blacklist' => $all('SELECT * FROM zm_blacklist ORDER BY created DESC')]);
